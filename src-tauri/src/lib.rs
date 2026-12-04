@@ -1,0 +1,461 @@
+pub mod battery;
+pub mod cli;
+pub mod hidpp;
+pub mod state;
+pub mod tray_icon;
+
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+pub mod plat;
+#[cfg(target_os = "windows")]
+#[path = "windows.rs"]
+pub mod plat;
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[path = "other.rs"]
+pub mod plat;
+
+use crate::battery::Device;
+use crate::state::{Config, Settings};
+use serde::Serialize;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager as _, State};
+use tauri_plugin_notification::NotificationExt;
+
+const POPUP_WIDTH: f64 = 340.0;
+
+struct Store {
+    config: Config,
+    devices: Vec<Device>,
+    scanning: bool,
+    scanned_at: Option<u64>,
+    last_scan: Option<Instant>,
+    notified: HashSet<String>,
+}
+
+struct AppState {
+    store: Arc<Mutex<Store>>,
+    /// Tepsi simgesi dikdörtgeni (fiziksel px): x, y, w, h
+    tray_rect: Mutex<Option<(f64, f64, f64, f64)>>,
+    last_hidden: Mutex<Option<Instant>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppInfo {
+    version: String,
+    platform: String,
+    portable: bool,
+    config_path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Snapshot {
+    devices: Vec<Device>,
+    scanning: bool,
+    scanned_at: Option<u64>,
+}
+
+fn snapshot(st: &Store) -> Snapshot {
+    Snapshot { devices: st.devices.clone(), scanning: st.scanning, scanned_at: st.scanned_at }
+}
+
+// ------------------------------------------------------------------ komutlar
+
+#[tauri::command]
+fn get_app_info() -> AppInfo {
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        platform: std::env::consts::OS.to_string(),
+        portable: state::is_portable(),
+        config_path: state::config_path().to_string_lossy().to_string(),
+    }
+}
+
+#[tauri::command]
+fn get_config(st: State<AppState>) -> Config {
+    st.store.lock().unwrap().config.clone()
+}
+
+/// Anında önbellekten döner; tarama arka planda yürür.
+#[tauri::command]
+fn get_devices(st: State<AppState>) -> Snapshot {
+    snapshot(&st.store.lock().unwrap())
+}
+
+#[tauri::command]
+fn refresh_devices(app: AppHandle) {
+    scan_async(&app);
+}
+
+#[tauri::command]
+fn update_settings(app: AppHandle, st: State<AppState>, settings: Settings) -> Settings {
+    let settings = settings.sanitized();
+    let (prev_login, prev_internal) = {
+        let m = st.store.lock().unwrap();
+        (m.config.settings.start_at_login, m.config.settings.show_internal)
+    };
+    if settings.start_at_login != prev_login {
+        plat::set_login_item(settings.start_at_login);
+    }
+    {
+        let mut m = st.store.lock().unwrap();
+        m.config.settings = settings.clone();
+        state::save_config(&m.config);
+    }
+    rebuild_tray_menu(&app, &settings.language);
+    update_tray(&app);
+    if settings.show_internal != prev_internal {
+        scan_async(&app);
+    }
+    let _ = app.emit("config-changed", ());
+    settings
+}
+
+#[tauri::command]
+fn resize_popup(app: AppHandle, height: f64) {
+    if let Some(w) = app.get_webview_window("main") {
+        let h = height.clamp(120.0, 900.0);
+        let _ = w.set_size(LogicalSize::new(POPUP_WIDTH, h));
+        if w.is_visible().unwrap_or(false) {
+            position_popup(&app);
+        }
+    }
+}
+
+#[tauri::command]
+fn open_settings(app: AppHandle) {
+    show_settings(&app);
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+// ------------------------------------------------------------------ tarama
+
+/// Taramayı arka plan iş parçacığında yapar: arayüz hiçbir zaman okumayı beklemez.
+fn scan_async(app: &AppHandle) {
+    let store = app.state::<AppState>().store.clone();
+    let show_internal = {
+        let mut m = store.lock().unwrap();
+        if m.scanning {
+            return;
+        }
+        m.scanning = true;
+        m.last_scan = Some(Instant::now());
+        m.config.settings.show_internal
+    };
+    let _ = app.emit("devices-changed", ());
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let devices = battery::scan(show_internal);
+        let (alerts, lang, notify) = {
+            let mut m = store.lock().unwrap();
+            let threshold = m.config.settings.low_threshold;
+            let mut notified = std::mem::take(&mut m.notified);
+            let alerts = battery::low_alerts(&devices, threshold, &mut notified);
+            m.notified = notified;
+            m.devices = devices;
+            m.scanning = false;
+            m.scanned_at = Some(battery::now());
+            (alerts, m.config.settings.language.clone(), m.config.settings.notify_low)
+        };
+        update_tray(&app);
+        let _ = app.emit("devices-changed", ());
+        if notify {
+            for d in alerts {
+                notify_low(&app, &d, &lang);
+            }
+        }
+    });
+}
+
+fn notify_low(app: &AppHandle, d: &Device, lang: &str) {
+    let pct = d.percent.unwrap_or(0);
+    let part = match (d.part.as_deref(), lang == "en") {
+        (Some("left"), true) => " (left)",
+        (Some("left"), false) => " (sol)",
+        (Some("right"), true) => " (right)",
+        (Some("right"), false) => " (sağ)",
+        (Some("case"), true) => " (case)",
+        (Some("case"), false) => " (kutu)",
+        _ => "",
+    };
+    let (title, body) = if lang == "en" {
+        ("Low battery".to_string(), format!("{}{}: {}%", d.name, part, pct))
+    } else {
+        ("Düşük pil".to_string(), format!("{}{}: %{}", d.name, part, pct))
+    };
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+fn update_tray(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id("main") else { return };
+    let (lowest, show, lang) = {
+        let st = app.state::<AppState>();
+        let m = st.store.lock().unwrap();
+        (battery::lowest(&m.devices).cloned(), m.config.settings.tray_show_lowest, m.config.settings.language.clone())
+    };
+    let title = match &lowest {
+        Some(d) => format!("Batarya Yöneticisi — {}: {}%", d.name, d.percent.unwrap_or(0)),
+        None => if lang == "en" { "Battery Manager".to_string() } else { "Batarya Yöneticisi".to_string() },
+    };
+    let _ = tray.set_tooltip(Some(title));
+    let pct = if show { lowest.and_then(|d| d.percent) } else { None };
+    #[cfg(target_os = "macos")]
+    {
+        let _ = tray.set_title(pct.map(|p| format!("{p}%")));
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        match pct {
+            Some(p) if p < 100 => {
+                let rgba = tray_icon::digits_icon(p, !plat::taskbar_is_light());
+                let _ = tray.set_icon(Some(tauri::image::Image::new_owned(rgba, tray_icon::SIZE as u32, tray_icon::SIZE as u32)));
+            }
+            _ => {
+                if let Ok(img) = tauri::image::Image::from_bytes(tray_icon_bytes()) {
+                    let _ = tray.set_icon(Some(img));
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ pencere yönetimi
+
+fn position_popup(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("main") else { return };
+    let st = app.state::<AppState>();
+    let rect = *st.tray_rect.lock().unwrap();
+    let Ok(size) = win.outer_size() else { return };
+    let (w, h) = (size.width as f64, size.height as f64);
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let gap = 6.0 * scale;
+
+    let (cx, cy, ty, th) = match rect {
+        Some((x, y, rw, rh)) => (x + rw / 2.0, y + rh / 2.0, y, rh),
+        None => {
+            // Tepsi konumu bilinmiyor: birincil ekranın sağ üst/alt köşesi
+            let Ok(Some(mon)) = app.primary_monitor() else { return };
+            let p = mon.position();
+            let s = mon.size();
+            if cfg!(target_os = "macos") {
+                (p.x as f64 + s.width as f64 - w / 2.0 - 12.0 * scale, p.y as f64 + 12.0 * scale, p.y as f64, 24.0 * scale)
+            } else {
+                (p.x as f64 + s.width as f64 - w / 2.0 - 12.0 * scale, p.y as f64 + s.height as f64 - 1.0, p.y as f64 + s.height as f64 - 48.0 * scale, 48.0 * scale)
+            }
+        }
+    };
+    let mon = app.monitor_from_point(cx, cy).ok().flatten().or_else(|| app.primary_monitor().ok().flatten());
+    let (mx, my, mw, mh) = match &mon {
+        Some(m) => (m.position().x as f64, m.position().y as f64, m.size().width as f64, m.size().height as f64),
+        None => (0.0, 0.0, 1920.0, 1080.0),
+    };
+    let x = (cx - w / 2.0).clamp(mx + 8.0 * scale, (mx + mw - w - 8.0 * scale).max(mx));
+    // Tepsi ekranın alt yarısındaysa (Windows) pencere yukarı, değilse (macOS menü çubuğu) aşağı açılır.
+    let y = if cy > my + mh / 2.0 { ty - h - gap } else { ty + th + gap };
+    let _ = win.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
+fn show_popup(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("main") else { return };
+    position_popup(app);
+    let _ = win.show();
+    let _ = win.set_focus();
+    // Pencere hemen gösterilir (önbellekteki liste); okuma arka planda, gelince arayüz güncellenir
+    let stale = {
+        let st = app.state::<AppState>();
+        let m = st.store.lock().unwrap();
+        m.last_scan.map(|t| t.elapsed() > Duration::from_secs(5)).unwrap_or(true)
+    };
+    if stale {
+        scan_async(app);
+    }
+}
+
+fn toggle_popup(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("main") else { return };
+    if win.is_visible().unwrap_or(false) {
+        let _ = win.hide();
+        return;
+    }
+    // Odak kaybıyla az önce kapandıysa aynı tıklamada yeniden açma
+    let recent = app
+        .state::<AppState>()
+        .last_hidden
+        .lock()
+        .unwrap()
+        .map(|t| t.elapsed() < Duration::from_millis(300))
+        .unwrap_or(false);
+    if !recent {
+        show_popup(app);
+    }
+}
+
+fn show_settings(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.hide();
+    }
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+fn menu_labels(lang: &str) -> (&'static str, &'static str, &'static str, &'static str) {
+    if lang == "en" {
+        ("Open", "Refresh", "Settings…", "Quit")
+    } else {
+        ("Aç", "Yenile", "Ayarlar…", "Çık")
+    }
+}
+
+fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>> {
+    let (open, refresh, settings, quit) = menu_labels(lang);
+    let open_i = MenuItem::with_id(app, "open", open, true, None::<&str>)?;
+    let refresh_i = MenuItem::with_id(app, "refresh", refresh, true, None::<&str>)?;
+    let settings_i = MenuItem::with_id(app, "settings", settings, true, None::<&str>)?;
+    let quit_i = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
+    Menu::with_items(app, &[&open_i, &refresh_i, &settings_i, &quit_i])
+}
+
+fn rebuild_tray_menu(app: &AppHandle, lang: &str) {
+    if let Some(tray) = app.tray_by_id("main") {
+        if let Ok(menu) = build_menu(app, lang) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn tray_icon_bytes() -> &'static [u8] {
+    if plat::taskbar_is_light() {
+        include_bytes!("../icons/tray-dark.png")
+    } else {
+        include_bytes!("../icons/tray-white.png")
+    }
+}
+#[cfg(not(target_os = "windows"))]
+fn tray_icon_bytes() -> &'static [u8] {
+    include_bytes!("../icons/tray-template.png")
+}
+
+// ------------------------------------------------------------------ giriş noktası
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let config = state::load_config();
+    let lang = config.settings.language.clone();
+    let store = Arc::new(Mutex::new(Store {
+        config,
+        devices: vec![],
+        scanning: false,
+        scanned_at: None,
+        last_scan: None,
+        notified: HashSet::new(),
+    }));
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_popup(app);
+        }))
+        .plugin(tauri_plugin_notification::init())
+        .manage(AppState { store: store.clone(), tray_rect: Mutex::new(None), last_hidden: Mutex::new(None) })
+        .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+            let handle = app.handle().clone();
+            let menu = build_menu(&handle, &lang)?;
+            let mut tray = TrayIconBuilder::with_id("main")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .tooltip("Batarya Yöneticisi");
+            if let Ok(img) = tauri::image::Image::from_bytes(tray_icon_bytes()) {
+                #[cfg(target_os = "macos")]
+                {
+                    tray = tray.icon_templated(img);
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    tray = tray.icon(img);
+                }
+            } else if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.on_menu_event(|app, event| match event.id.as_ref() {
+                "open" => show_popup(app),
+                "refresh" => scan_async(app),
+                "settings" => show_settings(app),
+                "quit" => app.exit(0),
+                _ => {}
+            })
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
+                    let app = tray.app_handle();
+                    let scale = app
+                        .get_webview_window("main")
+                        .and_then(|w| w.scale_factor().ok())
+                        .unwrap_or(1.0);
+                    let p = rect.position.to_physical::<f64>(scale);
+                    let s = rect.size.to_physical::<f64>(scale);
+                    *app.state::<AppState>().tray_rect.lock().unwrap() = Some((p.x, p.y, s.width, s.height));
+                    toggle_popup(app);
+                }
+            })
+            .build(app)?;
+
+            // Bildirim izni (macOS'ta ilk seferde sorulur)
+            let _ = handle.notification().request_permission();
+
+            // Açılışta ilk tarama arka planda; ardından ayarlanabilir aralıkla yenileme
+            scan_async(&handle);
+            let poll_app = handle.clone();
+            let poll_store = store.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_secs(2));
+                let due = {
+                    let m = poll_store.lock().unwrap();
+                    let every = Duration::from_secs(m.config.settings.refresh_seconds as u64);
+                    !m.scanning && m.last_scan.map(|t| t.elapsed() >= every).unwrap_or(true)
+                };
+                if due {
+                    scan_async(&poll_app);
+                }
+            });
+            Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::Focused(false) if window.label() == "main" => {
+                let _ = window.hide();
+                *window.app_handle().state::<AppState>().last_hidden.lock().unwrap() = Some(Instant::now());
+            }
+            tauri::WindowEvent::CloseRequested { api, .. } if window.label() == "settings" => {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+            _ => {}
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_app_info,
+            get_config,
+            get_devices,
+            refresh_devices,
+            update_settings,
+            resize_popup,
+            open_settings,
+            quit_app
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building batarya-yoneticisi");
+
+    app.run(|_handle, _event| {});
+}

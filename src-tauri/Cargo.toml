@@ -1,0 +1,37 @@
+[package]
+name = "batarya-yoneticisi"
+version = "0.1.0"
+description = "Batarya Yöneticisi - macOS ve Windows için Bluetooth ve kablosuz çevre birimlerinin pil yüzdelerini gösteren tepsi uygulaması"
+authors = ["Tarus <yazilim@tarus.tr>"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "batarya_yoneticisi_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-ico", "image-png", "macos-private-api"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-notification = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Logitech HID++ (Unifying/Bolt alıcıları). Paylaşımlı açılış: alıcıyı kilitlemez.
+hidapi = { version = "2", default-features = false, features = ["macos-shared-device", "windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+libc = "0.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.58", features = [
+  "Win32_Foundation",
+  "Win32_System_Registry",
+  "Win32_System_Console"
+] }

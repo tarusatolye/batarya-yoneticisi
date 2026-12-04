@@ -1,0 +1,120 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  BatteryCharging, Bluetooth, Gamepad2, Headphones, Keyboard, Laptop, Mouse, RefreshCw, Settings, Tablet, Usb, Circle
+} from "lucide-react";
+import { getDevices, onEvent, openSettings, refreshDevices, resizePopup } from "../api/tauri";
+import { t } from "../i18n";
+import type { Config, Device, LanguageId, Snapshot } from "../types/app";
+
+const ICONS: Record<string, React.ReactNode> = {
+  keyboard: <Keyboard size={18} />,
+  mouse: <Mouse size={18} />,
+  trackpad: <Tablet size={18} />,
+  headset: <Headphones size={18} />,
+  gamepad: <Gamepad2 size={18} />,
+  computer: <Laptop size={18} />,
+  other: <Circle size={18} />
+};
+
+function ago(lang: LanguageId, ts: number, nowSec: number): string {
+  const d = Math.max(0, nowSec - ts);
+  if (d < 10) return t(lang, "justNow");
+  if (d < 60) return `${d} ${t(lang, "secondsAgo")}`;
+  return `${Math.floor(d / 60)} ${t(lang, "minutesAgo")}`;
+}
+
+const Row: React.FC<{ d: Device; lang: LanguageId; low: number; nowSec: number }> = ({ d, lang, low, nowSec }) => {
+  const pct = d.percent;
+  const isLow = d.supported && pct !== null && pct <= low && !d.charging;
+  const part = d.part ? ` · ${t(lang, d.part)}` : "";
+  return (
+    <div className={`dev ${isLow ? "dev-low" : ""}`}>
+      <div className="dev-icon">{ICONS[d.kind] ?? ICONS.other}</div>
+      <div className="dev-main">
+        <div className="dev-name">{d.name}{part}</div>
+        <div className="dev-sub">
+          {d.connection === "bluetooth" ? <Bluetooth size={11} /> : d.connection === "dock" ? <Usb size={11} /> : <Laptop size={11} />}
+          <span>{t(lang, d.connection)}</span>
+          <span>·</span>
+          {d.supported && pct !== null ? (
+            <span>{ago(lang, d.updatedAt, nowSec)}</span>
+          ) : (
+            <span title={t(lang, "unsupportedHint")}>{t(lang, "unsupported")}</span>
+          )}
+        </div>
+        {d.supported && pct !== null && (
+          <div className="bar"><div className={`bar-fill ${isLow ? "bar-low" : ""}`} style={{ width: `${pct}%` }} /></div>
+        )}
+      </div>
+      <div className="dev-pct">
+        {d.supported && pct !== null ? (
+          <>
+            {d.charging && <BatteryCharging size={14} className="dev-charge" aria-label={t(lang, "charging")} />}
+            <span>{pct}%</span>
+          </>
+        ) : (
+          <span className="dev-na">—</span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export const Popup: React.FC<{ config: Config }> = ({ config }) => {
+  const lang = config.settings.language;
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+  const shell = useRef<HTMLDivElement>(null);
+
+  const reload = useCallback(() => {
+    void getDevices().then(setSnap);
+    setNowSec(Math.floor(Date.now() / 1000));
+  }, []);
+
+  useEffect(() => {
+    reload();
+    let un: (() => void) | undefined;
+    void onEvent("devices-changed", reload).then((u) => (un = u));
+    window.addEventListener("focus", reload);
+    const tick = window.setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 10000);
+    return () => {
+      un?.();
+      window.removeEventListener("focus", reload);
+      window.clearInterval(tick);
+    };
+  }, [reload]);
+
+  // İçeriğe göre pencere boyutu
+  useEffect(() => {
+    const el = shell.current;
+    if (!el) return;
+    const send = () => void resizePopup(Math.ceil(el.getBoundingClientRect().height));
+    const ro = new ResizeObserver(send);
+    ro.observe(el);
+    send();
+    return () => ro.disconnect();
+  }, []);
+
+  const devices = snap?.devices ?? [];
+  const scanning = snap?.scanning ?? true;
+  const first = !snap || (snap.scannedAt === null && snap.scanning);
+
+  return (
+    <div className="pop" ref={shell}>
+      {first && devices.length === 0 && <div className="pop-empty">{t(lang, "scanning")}</div>}
+      {!first && devices.length === 0 && <div className="pop-empty">{t(lang, "noDevices")}</div>}
+      {devices.map((d) => (
+        <Row key={d.id} d={d} lang={lang} low={config.settings.lowThreshold} nowSec={nowSec} />
+      ))}
+      <div className="pop-foot">
+        <button type="button" className="icon-btn" title={t(lang, "refresh")} onClick={() => void refreshDevices()}>
+          <RefreshCw size={14} className={scanning ? "spin" : ""} />
+        </button>
+        <span className="pop-foot-title">{t(lang, "appTitle")}</span>
+        <button type="button" className="icon-btn" title={t(lang, "settings")} onClick={() => void openSettings()}>
+          <Settings size={14} />
+        </button>
+      </div>
+    </div>
+  );
+};
