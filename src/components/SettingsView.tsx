@@ -12,13 +12,13 @@ const REPO_URL = "https://github.com/tarusatolye/batarya-yoneticisi";
 const SOZLESME_URL = `${REPO_URL}/blob/main/KULLANIM-SOZLESMESI.md`;
 // Üçüncü taraf yazılımlar (lisanslar paket meta verisinden).
 const UCUNCU_TARAF = [
-  { ad: "Tauri", lisans: "Apache-2.0 / MIT" },
-  { ad: "React", lisans: "MIT" },
-  { ad: "lucide-react", lisans: "ISC" },
-  { ad: "Tailwind CSS", lisans: "MIT" },
-  { ad: "hidapi (Rust)", lisans: "MIT" },
-  { ad: "serde / serde_json", lisans: "MIT / Apache-2.0" },
-  { ad: "core-foundation (Rust)", lisans: "MIT / Apache-2.0" }
+  { ad: "Tauri", lisans: "Apache-2.0 / MIT", url: "https://github.com/tauri-apps/tauri" },
+  { ad: "React", lisans: "MIT", url: "https://github.com/facebook/react" },
+  { ad: "lucide-react", lisans: "ISC", url: "https://github.com/lucide-icons/lucide" },
+  { ad: "Tailwind CSS", lisans: "MIT", url: "https://github.com/tailwindlabs/tailwindcss" },
+  { ad: "hidapi (Rust)", lisans: "MIT", url: "https://github.com/ruslin/hidapi-rs" },
+  { ad: "serde / serde_json", lisans: "MIT / Apache-2.0", url: "https://github.com/serde-rs/serde" },
+  { ad: "core-foundation (Rust)", lisans: "MIT / Apache-2.0", url: "https://github.com/servo/core-foundation-rs" }
 ];
 
 const INTERVALS = [30, 60, 120, 300, 600];
