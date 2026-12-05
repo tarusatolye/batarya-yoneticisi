@@ -3,7 +3,7 @@ import {
   BatteryCharging, Bluetooth, Gamepad2, Headphones, Keyboard, Laptop, Mouse, RefreshCw, Settings, Tablet, Usb, Circle
 } from "lucide-react";
 import { getDevices, onEvent, openSettings, refreshDevices, resizePopup } from "../api/tauri";
-import { t } from "../i18n";
+import { t, tv } from "../i18n";
 import type { Config, Device, LanguageId, Snapshot } from "../types/app";
 
 const ICONS: Record<string, React.ReactNode> = {
@@ -43,7 +43,7 @@ const Row: React.FC<{ d: Device; lang: LanguageId; low: number; nowSec: number }
           )}
         </div>
         {d.supported && pct !== null && (
-          <div className="bar"><div className={`bar-fill ${isLow ? "bar-low" : ""}`} style={{ width: `${pct}%` }} /></div>
+          <div className="bar"><div className={`bar-fill ${isLow ? "bar-low" : ""}`} style={{ "--pil-dolu": `${pct}%` } as React.CSSProperties} /></div>
         )}
       </div>
       <div className="dev-pct">
@@ -60,7 +60,7 @@ const Row: React.FC<{ d: Device; lang: LanguageId; low: number; nowSec: number }
   );
 };
 
-export const Popup: React.FC<{ config: Config }> = ({ config }) => {
+export const Popup: React.FC<{ config: Config; newVersion?: string | null }> = ({ config, newVersion }) => {
   const lang = config.settings.language;
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
@@ -106,12 +106,17 @@ export const Popup: React.FC<{ config: Config }> = ({ config }) => {
       {devices.map((d) => (
         <Row key={d.id} d={d} lang={lang} low={config.settings.lowThreshold} nowSec={nowSec} />
       ))}
+      {newVersion && (
+        <button type="button" className="pop-guncelleme" onClick={() => void openSettings()}>
+          {tv(lang, "updateBanner", newVersion)}
+        </button>
+      )}
       <div className="pop-foot">
-        <button type="button" className="icon-btn" title={t(lang, "refresh")} onClick={() => void refreshDevices()}>
+        <button type="button" className="tarus-icon-button" title={t(lang, "refresh")} onClick={() => void refreshDevices()}>
           <RefreshCw size={14} className={scanning ? "spin" : ""} />
         </button>
         <span className="pop-foot-title">{t(lang, "appTitle")}</span>
-        <button type="button" className="icon-btn" title={t(lang, "settings")} onClick={() => void openSettings()}>
+        <button type="button" className="tarus-icon-button" title={t(lang, "settings")} onClick={() => void openSettings()}>
           <Settings size={14} />
         </button>
       </div>

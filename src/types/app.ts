@@ -1,5 +1,5 @@
 export type LanguageId = "tr" | "en";
-export type ThemeId = "system" | "dark" | "light" | "emerald" | "amethyst" | "amber" | "rose" | "ocean" | "cyber" | "coffee";
+export type ThemeId = "system" | "karanlik" | "modern" | "sage" | "ocean" | "forest" | "sunset" | "violet" | "sand";
 export type DeviceKind = "keyboard" | "mouse" | "trackpad" | "headset" | "gamepad" | "computer" | "other";
 export type Connection = "bluetooth" | "dock" | "internal";
 
@@ -32,6 +32,8 @@ export interface Settings {
   trayShowLowest: boolean;
   refreshSeconds: number;
   showInternal: boolean;
+  autoUpdateCheck: boolean;
+  lastUpdateCheck: number;
 }
 
 export interface Config {

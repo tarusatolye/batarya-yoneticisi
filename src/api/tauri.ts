@@ -19,7 +19,7 @@ const MOCK_SNAPSHOT: Snapshot = {
   ]
 };
 const MOCK_CONFIG: Config = {
-  settings: { language: "tr", theme: "system", startAtLogin: false, lowThreshold: 20, notifyLow: true, trayShowLowest: true, refreshSeconds: 60, showInternal: true }
+  settings: { language: "tr", theme: "system", startAtLogin: false, lowThreshold: 20, notifyLow: true, trayShowLowest: true, refreshSeconds: 60, showInternal: true, autoUpdateCheck: true, lastUpdateCheck: 0 }
 };
 let mockConfig: Config = JSON.parse(JSON.stringify(MOCK_CONFIG));
 
@@ -42,6 +42,7 @@ export const updateSettings = (settings: Settings): Promise<Settings> => {
   return invoke("update_settings", { settings });
 };
 
+export const openExternal = (url: string) => isTauriRuntime() ? invoke<void>("open_external", { url }) : Promise.resolve(void window.open(url, "_blank"));
 export const resizePopup = (height: number) => isTauriRuntime() ? invoke<void>("resize_popup", { height }) : Promise.resolve();
 export const openSettings = () => isTauriRuntime() ? invoke<void>("open_settings") : Promise.resolve();
 

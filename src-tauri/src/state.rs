@@ -19,6 +19,10 @@ pub struct Settings {
     pub refresh_seconds: u32,
     /// Bu bilgisayarın kendi pilini de listele
     pub show_internal: bool,
+    /// Açılışta ve günde bir otomatik güncelleme denetimi (kullanıcı kapatabilir).
+    pub auto_update_check: bool,
+    /// Son otomatik denetimin zamanı (ms, Unix); 0 = hiç.
+    pub last_update_check: u64,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -31,6 +35,8 @@ impl Default for Settings {
             tray_show_lowest: true,
             refresh_seconds: 60,
             show_internal: true,
+            auto_update_check: true,
+            last_update_check: 0,
         }
     }
 }

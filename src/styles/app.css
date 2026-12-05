@@ -1,50 +1,86 @@
+/* Batarya Yöneticisi — uygulamaya özgü stiller.
+   Kabuk dosyaları (tarus*.css) birebir kopyadır, elle değiştirilmez; burada yalnız
+   uygulamaya özgü yerleşim yazılır ve değerler kabuk token'larından gelir:
+   var(--sp-*), var(--r-*), var(--accent), --text, --muted, --bdr-*, --yuzey-*, --fs-*.
+   Yükleme sırası (main.tsx): tarus-taban → tarus → tarus-bilesen → tarus-tema-yamasi →
+   tarus-atomik → app.css. */
+
+:root {
+  /* Uygulamaya özgü ölçüler (kabuk ölçeğinde karşılığı olmayanlar) */
+  --bm-popup-genislik: 340px;
+  --bm-popup-azami: 880px;      /* sabit üst sınır: 100vh KULLANILMAZ (pencereyi kırpar) */
+  --bm-pil-cubugu: 5px;
+}
+
 html, body, #root { margin: 0; height: auto; }
-body { background: var(--bg-window); color: var(--text-primary); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-size: 13px; -webkit-font-smoothing: antialiased; user-select: none; }
+/* Taban kuralındaki body koyu/sabit zemini ve taşma davranışı uygulama penceresine uyarlanır. */
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: var(--fs-md);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  transition: none;
+}
 body.is-popup { background: transparent; overflow: hidden; }
 * { box-sizing: border-box; }
 button { font-family: inherit; }
 
-/* ---- Açılır pencere ---- */
-.pop { width: 340px; background: var(--bg-window); border: 1px solid var(--border-strong); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 100vh; overflow-y: auto; }
-.pop-empty { padding: 22px 12px; text-align: center; color: var(--text-muted); }
-.dev { display: flex; align-items: center; gap: 10px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 9px; padding: 9px 12px; }
-.dev-low { border-color: var(--danger); }
-.dev-icon { color: var(--text-muted); display: flex; flex-shrink: 0; }
-.dev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dev-name { font-weight: 600; color: var(--text-strong); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dev-sub { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); }
-.dev-pct { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-strong); min-width: 44px; justify-content: flex-end; }
-.dev-charge { color: #16a34a; }
-.dev-na { color: var(--text-muted); font-weight: 400; }
-.bar { height: 5px; border-radius: 3px; background: var(--bg-input); overflow: hidden; margin-top: 2px; }
-.bar-fill { height: 100%; border-radius: 3px; background: #16a34a; transition: width .3s; }
-.bar-low { background: var(--danger); }
-.pop-foot { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 0; }
-.pop-foot-title { font-size: 11px; color: var(--text-muted); }
+/* ---- Ortak ---- */
+.tarus-icon-button {
+  width: var(--sp-6); height: var(--sp-6);
+  border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer;
+}
+.tarus-icon-button:hover { background: var(--ovl-3); color: var(--text); }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---- Ayarlar penceresi ---- */
-.settings-shell { display: flex; height: 100vh; background: var(--bg-window); }
-.settings-side { width: 190px; flex-shrink: 0; background: var(--bg-sidebar); border-right: 1px solid var(--border-subtle); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; }
-.settings-brand { display: flex; align-items: center; gap: 9px; padding: 4px 6px 14px; }
-.settings-brand img { width: 30px; height: 30px; border-radius: 8px; }
-.settings-brand div { font-weight: 700; font-size: 12.5px; color: var(--text-strong); line-height: 1.2; }
-.settings-brand small { display: block; font-weight: 400; color: var(--text-muted); font-size: 11px; }
-.settings-main { flex: 1; overflow-y: auto; padding: 22px 24px; user-select: text; }
-.settings-main h2 { margin: 0 0 14px; font-size: 16px; color: var(--text-strong); }
-.stack { display: flex; flex-direction: column; gap: 12px; }
-.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.muted { color: var(--text-muted); font-size: 12px; }
-.theme-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.theme-btn { padding: 8px 10px; cursor: pointer; display: flex; align-items: center; gap: 7px; border: 1px solid var(--border-subtle); border-radius: 9px; background: var(--bg-input); color: var(--text-primary); font-size: 11.5px; }
-.theme-btn.active { border-color: var(--accent); background: var(--accent-soft); }
-.theme-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--border-strong); flex-shrink: 0; }
-input.tarus-input, input[type="time"].tarus-input { height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg-input); color: var(--text-primary); font-size: 12.5px; outline: none; min-width: 0; user-select: text; }
-input.tarus-input:focus { border-color: var(--accent); }
-input.num { width: 64px; }
-.level-grid { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
-.level { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
-.alias-row { display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
-.err { color: var(--danger); font-size: 12px; }
-a.link { color: var(--link-blue); cursor: pointer; text-decoration: none; }
+/* ---- Açılır pencere ---- */
+.pop {
+  width: var(--bm-popup-genislik); max-height: var(--bm-popup-azami); overflow-y: auto;
+  background: var(--yuzey-panel); border: 1px solid var(--bdr-2); border-radius: var(--r-lg);
+  padding: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-2);
+}
+.pop-empty { padding: var(--sp-5) var(--sp-3); text-align: center; color: var(--muted); }
+.dev {
+  display: flex; align-items: center; gap: var(--sp-3);
+  background: var(--yuzey-kart); border: 1px solid var(--bdr-1); border-radius: var(--r-md);
+  padding: var(--sp-2) var(--sp-3);
+}
+.dev-low { border-color: var(--danger); }
+.dev-icon { color: var(--muted); display: flex; flex-shrink: 0; }
+.dev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.dev-name {
+  font-weight: 600; color: var(--text); font-size: var(--fs-md);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dev-sub { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); }
+.dev-pct {
+  display: flex; align-items: center; gap: var(--sp-1); font-variant-numeric: tabular-nums;
+  font-weight: 600; color: var(--text); min-width: 44px; justify-content: flex-end;
+}
+.dev-charge { color: var(--success-text, var(--success)); }
+.dev-na { color: var(--muted); font-weight: 400; }
+.bar {
+  height: var(--bm-pil-cubugu); border-radius: var(--r-pill); background: var(--input-bg);
+  overflow: hidden; margin-top: var(--sp-1);
+}
+.bar-fill {
+  width: var(--pil-dolu, 0%); height: 100%; border-radius: var(--r-pill);
+  background: var(--success); transition: width var(--t-fast);
+}
+.bar-low { background: var(--danger); }
+.pop-foot { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-1) var(--sp-1) 0; }
+.pop-foot-title { font-size: var(--fs-xs); color: var(--muted); }
+
+/* ---- Güncelleme şeridi (açılır pencere) ---- */
+.pop-guncelleme {
+  align-self: stretch; padding: var(--sp-2) var(--sp-3); cursor: pointer; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-lt); font-size: var(--fs-xs);
+}
+
+/* ---- Ayarlar: eşik kaydırıcısı (kit satırının sağ denetimi) ---- */
+.bm-esik { display: inline-flex; align-items: center; gap: var(--sp-3); font-variant-numeric: tabular-nums; }
+.bm-esik .tarus-kaydirici { width: calc(var(--sp-8) * 4); }

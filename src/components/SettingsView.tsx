@@ -1,164 +1,113 @@
 import React, { useEffect, useState } from "react";
-import { Info, Settings as Cog } from "lucide-react";
-import { getAppInfo, updateSettings } from "../api/tauri";
+import { getAppInfo, openExternal, updateSettings } from "../api/tauri";
 import { t } from "../i18n";
-import type { AppInfo, Config, ThemeId } from "../types/app";
+import { checkForUpdate, downloadAndInstall, restart, type UpdateState } from "../updater";
+import type { AppInfo, Config } from "../types/app";
+import {
+  Anahtar, AyarBolumu, AyarlarSayfasi, AyarSatiri, GenelBolumu, GuncellemeKarti, HakkindaBolumu, Secim, TemaBolumu
+} from "./ayarlar";
 
-type Tab = "general" | "about";
-
-const THEMES: Array<{ id: ThemeId; key: string; color: string }> = [
-  { id: "system", key: "themeSystem", color: "#475569" },
-  { id: "dark", key: "themeDark", color: "#2563eb" },
-  { id: "light", key: "themeLight", color: "#f8fafc" },
-  { id: "emerald", key: "themeEmerald", color: "#10b981" },
-  { id: "amethyst", key: "themeAmethyst", color: "#8b5cf6" },
-  { id: "amber", key: "themeAmber", color: "#f59e0b" },
-  { id: "rose", key: "themeRose", color: "#f43f5e" },
-  { id: "ocean", key: "themeOcean", color: "#0ea5e9" },
-  { id: "cyber", key: "themeCyber", color: "#06b6d4" },
-  { id: "coffee", key: "themeCoffee", color: "#c08457" }
-];
-
+// Ayarlar penceresi: ortak kit (masaüstü standardı §3A). Kayıt anında; Kaydet/Vazgeç yok.
+const REPO_URL = "https://github.com/tarusatolye/batarya-yoneticisi";
+const SOZLESME_URL = `${REPO_URL}/blob/main/KULLANIM-SOZLESMESI.md`;
 const INTERVALS = [30, 60, 120, 300, 600];
+const LEGACY_THEMES: Record<string, string> = {
+  dark: "karanlik", light: "modern", emerald: "forest", amethyst: "violet",
+  amber: "sunset", rose: "sunset", cyber: "ocean", coffee: "sand"
+};
 
 interface Props {
   config: Config;
   reload: () => void;
 }
 
-const Switch: React.FC<{ on: boolean; onChange: (v: boolean) => void }> = ({ on, onChange }) => (
-  <button type="button" role="switch" aria-checked={on} className={`switch ${on ? "on" : ""}`} onClick={() => onChange(!on)}>
-    <span className="switch-knob" />
-  </button>
-);
-
 export const SettingsView: React.FC<Props> = ({ config, reload }) => {
-  const lang = config.settings.language;
-  const [tab, setTab] = useState<Tab>("general");
+  const s = config.settings;
+  const lang = s.language;
   const [info, setInfo] = useState<AppInfo | null>(null);
-
+  const [durum, setDurum] = useState<UpdateState>({ kind: "idle" });
   useEffect(() => void getAppInfo().then(setInfo), []);
 
-  const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
-    { id: "general", label: t(lang, "tabGeneral"), icon: <Cog size={15} /> },
-    { id: "about", label: t(lang, "tabAbout"), icon: <Info size={15} /> }
-  ];
-
-  return (
-    <div className="settings-shell">
-      <aside className="settings-side">
-        <div className="settings-brand">
-          <img src="/logo.png" alt="" />
-          <div>
-            {t(lang, "appTitle")}
-            <small>{info ? info.version : ""}</small>
-          </div>
-        </div>
-        {tabs.map((x) => (
-          <button key={x.id} type="button" className={`nav-item ${tab === x.id ? "active" : ""}`} onClick={() => setTab(x.id)}>
-            <span className="nav-item-left">{x.icon}<span>{x.label}</span></span>
-          </button>
-        ))}
-      </aside>
-      <main className="settings-main">
-        {tab === "general" ? <General config={config} info={info} reload={reload} /> : <About lang={lang} info={info} />}
-      </main>
-    </div>
-  );
-};
-
-const General: React.FC<{ config: Config; info: AppInfo | null; reload: () => void }> = ({ config, info, reload }) => {
-  const lang = config.settings.language;
-  const s = config.settings;
   const save = (next: typeof s) => void updateSettings(next).then(reload);
   const intervals = INTERVALS.includes(s.refreshSeconds) ? INTERVALS : [...INTERVALS, s.refreshSeconds].sort((a, b) => a - b);
   const fmt = (n: number) => (n % 60 === 0 ? `${n / 60} ${t(lang, "min")}` : `${n} ${t(lang, "sec")}`);
-  return (
-    <div className="stack">
-      <h2>{t(lang, "tabGeneral")}</h2>
-      <div className="card stack">
-        <div className="row-between">
-          <span>{t(lang, "language")}</span>
-          <select className="tarus-select" value={s.language} onChange={(e) => save({ ...s, language: e.target.value as "tr" | "en" })}>
-            <option value="tr">Türkçe</option>
-            <option value="en">English</option>
-          </select>
-        </div>
-        <div>
-          <div style={{ marginBottom: 8 }}>{t(lang, "theme")}</div>
-          <div className="theme-grid">
-            {THEMES.map((th) => (
-              <button key={th.id} type="button" className={`theme-btn ${s.theme === th.id ? "active" : ""}`} onClick={() => save({ ...s, theme: th.id })}>
-                <span className="theme-dot" style={{ background: th.color }} />
-                {t(lang, th.key)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="card stack">
-        <div className="row-between">
-          <div>
-            <div>{t(lang, "startAtLogin")}</div>
-            <div className="muted">{t(lang, "startAtLoginDesc")}</div>
-          </div>
-          <Switch on={s.startAtLogin} onChange={(v) => save({ ...s, startAtLogin: v })} />
-        </div>
-      </div>
-      <div className="card stack">
-        <div className="row-between">
-          <div>
-            <div>{t(lang, "notifyLow")}</div>
-            <div className="muted">{t(lang, "notifyLowDesc")}</div>
-          </div>
-          <Switch on={s.notifyLow} onChange={(v) => save({ ...s, notifyLow: v })} />
-        </div>
-        <div className="row-between">
-          <span>{t(lang, "threshold")}</span>
-          <span className="level">
-            <input className="tarus-range" type="range" min={5} max={50} step={5} value={s.lowThreshold} style={{ width: 140 }}
-              onChange={(e) => save({ ...s, lowThreshold: Number(e.target.value) })} />
+  const logo = <img src="/logo.png" alt="" />;
+
+  const denetle = async () => {
+    setDurum({ kind: "checking" });
+    try {
+      const u = await checkForUpdate();
+      void updateSettings({ ...s, lastUpdateCheck: Date.now() }).then(reload);
+      if (!u) return setDurum({ kind: "none" });
+      setDurum({ kind: "downloading", version: u.version, percent: null });
+      await downloadAndInstall((percent) => setDurum({ kind: "downloading", version: u.version, percent }));
+      setDurum({ kind: "ready", version: u.version });
+    } catch (e) {
+      console.error(e);
+      setDurum({ kind: "error", message: String(e) });
+    }
+  };
+
+  const pil = (
+    <>
+      <AyarBolumu aciklama={t(lang, "readOnly")}>
+        <AyarSatiri etiket={t(lang, "notifyLow")} aciklama={t(lang, "notifyLowDesc")}>
+          <Anahtar acik={s.notifyLow} onDegis={(v) => save({ ...s, notifyLow: v })} etiket={t(lang, "notifyLow")} />
+        </AyarSatiri>
+        <AyarSatiri etiket={t(lang, "threshold")}>
+          <span className="bm-esik">
+            <input
+              className="tarus-kaydirici" type="range" min={5} max={50} step={5} value={s.lowThreshold}
+              aria-label={t(lang, "threshold")}
+              style={{ "--kaydirici-dolu": `${((s.lowThreshold - 5) / 45) * 100}%` } as React.CSSProperties}
+              onChange={(e) => save({ ...s, lowThreshold: Number(e.target.value) })}
+            />
             <b>{s.lowThreshold}%</b>
           </span>
-        </div>
-        <div className="row-between">
-          <div>
-            <div>{t(lang, "trayShow")}</div>
-            <div className="muted">{t(lang, "trayShowDesc")}</div>
-          </div>
-          <Switch on={s.trayShowLowest} onChange={(v) => save({ ...s, trayShowLowest: v })} />
-        </div>
-        <div className="row-between">
-          <span>{t(lang, "refreshEvery")}</span>
-          <select className="tarus-select" value={s.refreshSeconds} onChange={(e) => save({ ...s, refreshSeconds: Number(e.target.value) })}>
-            {intervals.map((n) => <option key={n} value={n}>{fmt(n)}</option>)}
-          </select>
-        </div>
-        <div className="row-between">
-          <span>{t(lang, "showInternal")}</span>
-          <Switch on={s.showInternal} onChange={(v) => save({ ...s, showInternal: v })} />
-        </div>
-      </div>
-      <div className="muted">{t(lang, "readOnly")}</div>
-      {info && (
-        <div className="muted">
-          {t(lang, "dataLocation")}: <span className="mono">{info.configPath}</span>
-          {info.portable && <div>{t(lang, "portableOn")}</div>}
-        </div>
-      )}
-    </div>
+        </AyarSatiri>
+        <AyarSatiri etiket={t(lang, "trayShow")} aciklama={t(lang, "trayShowDesc")}>
+          <Anahtar acik={s.trayShowLowest} onDegis={(v) => save({ ...s, trayShowLowest: v })} etiket={t(lang, "trayShow")} />
+        </AyarSatiri>
+        <AyarSatiri etiket={t(lang, "refreshEvery")}>
+          <Secim
+            deger={String(s.refreshSeconds)} etiket={t(lang, "refreshEvery")}
+            onDegis={(v) => save({ ...s, refreshSeconds: Number(v) })}
+            secenekler={intervals.map((n) => ({ value: String(n), label: fmt(n) }))}
+          />
+        </AyarSatiri>
+        <AyarSatiri etiket={t(lang, "showInternal")}>
+          <Anahtar acik={s.showInternal} onDegis={(v) => save({ ...s, showInternal: v })} etiket={t(lang, "showInternal")} />
+        </AyarSatiri>
+      </AyarBolumu>
+    </>
+  );
+
+  return (
+    <AyarlarSayfasi
+      dil={lang} uygulama={t(lang, "appTitle")} simge={logo} surum={info?.version ?? ""}
+      tema={<TemaBolumu dil={lang} tema={LEGACY_THEMES[s.theme] ?? s.theme} onDegis={(th) => save({ ...s, theme: th })} />}
+      genel={
+        <GenelBolumu
+          dil={lang} onDil={(l) => save({ ...s, language: l })}
+          giristeBaslat={s.startAtLogin} onGiristeBaslat={(v) => save({ ...s, startAtLogin: v })}
+          ayarDosyasi={info ? info.configPath + (info.portable ? ` (${t(lang, "portableOn")})` : "") : undefined}
+        />
+      }
+      ozel={[{ id: "pil", tur: "pil", ad: t(lang, "tabPil"), icerik: pil }]}
+      hakkinda={
+        <HakkindaBolumu
+          dil={lang} uygulama={t(lang, "appTitle")} simge={logo} surum={info?.version ?? ""}
+          aciklama={t(lang, "aboutDesc")} depoUrl={REPO_URL} sozlesmeUrl={SOZLESME_URL}
+          onBaglanti={(url) => void openExternal(url)}
+          guncelleme={
+            <GuncellemeKarti
+              dil={lang} durum={durum} otomatik={s.autoUpdateCheck}
+              onOtomatik={(v) => save({ ...s, autoUpdateCheck: v })}
+              onDenetle={() => void denetle()} onYenidenBaslat={() => void restart()}
+            />
+          }
+        />
+      }
+    />
   );
 };
-
-const About: React.FC<{ lang: "tr" | "en"; info: AppInfo | null }> = ({ lang, info }) => (
-  <div className="stack">
-    <h2>{t(lang, "appTitle")}</h2>
-    <div className="card stack">
-      <p style={{ margin: 0 }}>{t(lang, "aboutDesc")}</p>
-      <div className="muted">{t(lang, "version")}: {info?.version} · {t(lang, "platform")}: {info?.platform}</div>
-      <div className="muted">{t(lang, "license")}</div>
-      <div className="mono" style={{ color: "var(--link-blue)", fontSize: 12 }}>https://github.com/tarusatolye/batarya-yoneticisi</div>
-      <div className="muted">tarus.tr</div>
-    </div>
-  </div>
-);

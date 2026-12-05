@@ -28,10 +28,10 @@
       {
         "label": "settings",
         "title": "Batarya Yöneticisi — Ayarlar",
-        "width": 720,
-        "height": 560,
-        "minWidth": 620,
-        "minHeight": 440,
+        "width": 780,
+        "height": 600,
+        "minWidth": 680,
+        "minHeight": 480,
         "resizable": true,
         "visible": false,
         "backgroundColor": "#16181d",
@@ -42,8 +42,17 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY2OEFEMEI0NEU2OUVDODYKUldTRzdHbE90TkNLOW9zS2YvU0xIQndXSjB3U3VNVVVoMUNUREpPejZJQ2xVWEhQRVJlQ3NEbmsK",
+      "endpoints": [
+        "https://github.com/tarusatolye/batarya-yoneticisi/releases/latest/download/latest.json"
+      ]
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "category": "Utility",
     "copyright": "© 2026 Tarus",

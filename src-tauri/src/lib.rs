@@ -132,6 +132,27 @@ fn open_settings(app: AppHandle) {
     show_settings(&app);
 }
 
+/// Hakkında'daki bağlantıları sistem tarayıcısında açar. Yalnız izin verilen https adresleri.
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    const ALLOWED: [&str; 2] = ["https://github.com/tarusatolye/", "https://tarus.tr"];
+    if !ALLOWED.iter().any(|p| url.starts_with(p)) || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("url not allowed".into());
+    }
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler").creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
@@ -368,6 +389,8 @@ pub fn run() {
             show_popup(app);
         }))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(AppState { store: store.clone(), tray_rect: Mutex::new(None), last_hidden: Mutex::new(None) })
         .setup(move |app| {
             #[cfg(target_os = "macos")]
@@ -451,6 +474,7 @@ pub fn run() {
             refresh_devices,
             update_settings,
             resize_popup,
+            open_external,
             open_settings,
             quit_app
         ])
