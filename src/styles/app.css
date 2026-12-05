@@ -84,3 +84,6 @@ button { font-family: inherit; }
 /* ---- Ayarlar: eşik kaydırıcısı (kit satırının sağ denetimi) ---- */
 .bm-esik { display: inline-flex; align-items: center; gap: var(--sp-3); font-variant-numeric: tabular-nums; }
 .bm-esik .tarus-kaydirici { width: calc(var(--sp-8) * 4); }
+
+/* İkonlar tek boyut (--sp-4 = 16px); taşma/kayma yapmaz */
+.pop svg { width: var(--sp-4); height: var(--sp-4); flex-shrink: 0; }

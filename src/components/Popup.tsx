@@ -6,14 +6,18 @@ import { getDevices, onEvent, openSettings, refreshDevices, resizePopup } from "
 import { t, tv } from "../i18n";
 import type { Config, Device, LanguageId, Snapshot } from "../types/app";
 
+// Tek ikon boyutu: 16 px, çizgi 2 (masaüstü standardı §3A).
+const IKON = 16;
+const CIZGI = 2;
+
 const ICONS: Record<string, React.ReactNode> = {
-  keyboard: <Keyboard size={18} />,
-  mouse: <Mouse size={18} />,
-  trackpad: <Tablet size={18} />,
-  headset: <Headphones size={18} />,
-  gamepad: <Gamepad2 size={18} />,
-  computer: <Laptop size={18} />,
-  other: <Circle size={18} />
+  keyboard: <Keyboard size={IKON} strokeWidth={CIZGI} />,
+  mouse: <Mouse size={IKON} strokeWidth={CIZGI} />,
+  trackpad: <Tablet size={IKON} strokeWidth={CIZGI} />,
+  headset: <Headphones size={IKON} strokeWidth={CIZGI} />,
+  gamepad: <Gamepad2 size={IKON} strokeWidth={CIZGI} />,
+  computer: <Laptop size={IKON} strokeWidth={CIZGI} />,
+  other: <Circle size={IKON} strokeWidth={CIZGI} />
 };
 
 function ago(lang: LanguageId, ts: number, nowSec: number): string {
@@ -33,7 +37,7 @@ const Row: React.FC<{ d: Device; lang: LanguageId; low: number; nowSec: number }
       <div className="dev-main">
         <div className="dev-name">{d.name}{part}</div>
         <div className="dev-sub">
-          {d.connection === "bluetooth" ? <Bluetooth size={11} /> : d.connection === "dock" ? <Usb size={11} /> : <Laptop size={11} />}
+          {d.connection === "bluetooth" ? <Bluetooth size={IKON} strokeWidth={CIZGI} /> : d.connection === "dock" ? <Usb size={IKON} strokeWidth={CIZGI} /> : <Laptop size={IKON} strokeWidth={CIZGI} />}
           <span>{t(lang, d.connection)}</span>
           <span>·</span>
           {d.supported && pct !== null ? (
@@ -49,7 +53,7 @@ const Row: React.FC<{ d: Device; lang: LanguageId; low: number; nowSec: number }
       <div className="dev-pct">
         {d.supported && pct !== null ? (
           <>
-            {d.charging && <BatteryCharging size={14} className="dev-charge" aria-label={t(lang, "charging")} />}
+            {d.charging && <BatteryCharging size={IKON} strokeWidth={CIZGI} className="dev-charge" aria-label={t(lang, "charging")} />}
             <span>{pct}%</span>
           </>
         ) : (
@@ -113,11 +117,11 @@ export const Popup: React.FC<{ config: Config; newVersion?: string | null }> = (
       )}
       <div className="pop-foot">
         <button type="button" className="tarus-icon-button" title={t(lang, "refresh")} onClick={() => void refreshDevices()}>
-          <RefreshCw size={14} className={scanning ? "spin" : ""} />
+          <RefreshCw size={IKON} strokeWidth={CIZGI} className={scanning ? "spin" : ""} />
         </button>
         <span className="pop-foot-title">{t(lang, "appTitle")}</span>
         <button type="button" className="tarus-icon-button" title={t(lang, "settings")} onClick={() => void openSettings()}>
-          <Settings size={14} />
+          <Settings size={IKON} strokeWidth={CIZGI} />
         </button>
       </div>
     </div>

@@ -10,6 +10,17 @@ import {
 // Ayarlar penceresi: ortak kit (masaüstü standardı §3A). Kayıt anında; Kaydet/Vazgeç yok.
 const REPO_URL = "https://github.com/tarusatolye/batarya-yoneticisi";
 const SOZLESME_URL = `${REPO_URL}/blob/main/KULLANIM-SOZLESMESI.md`;
+// Üçüncü taraf yazılımlar (lisanslar paket meta verisinden).
+const UCUNCU_TARAF = [
+  { ad: "Tauri", lisans: "Apache-2.0 / MIT" },
+  { ad: "React", lisans: "MIT" },
+  { ad: "lucide-react", lisans: "ISC" },
+  { ad: "Tailwind CSS", lisans: "MIT" },
+  { ad: "hidapi (Rust)", lisans: "MIT" },
+  { ad: "serde / serde_json", lisans: "MIT / Apache-2.0" },
+  { ad: "core-foundation (Rust)", lisans: "MIT / Apache-2.0" }
+];
+
 const INTERVALS = [30, 60, 120, 300, 600];
 const LEGACY_THEMES: Record<string, string> = {
   dark: "karanlik", light: "modern", emerald: "forest", amethyst: "violet",
@@ -98,7 +109,7 @@ export const SettingsView: React.FC<Props> = ({ config, reload }) => {
         <HakkindaBolumu
           dil={lang} uygulama={t(lang, "appTitle")} simge={logo} surum={info?.version ?? ""}
           aciklama={t(lang, "aboutDesc")} depoUrl={REPO_URL} sozlesmeUrl={SOZLESME_URL}
-          onBaglanti={(url) => void openExternal(url)}
+          ucuncuTaraf={UCUNCU_TARAF} onBaglanti={(url) => void openExternal(url)}
           guncelleme={
             <GuncellemeKarti
               dil={lang} durum={durum} otomatik={s.autoUpdateCheck}
