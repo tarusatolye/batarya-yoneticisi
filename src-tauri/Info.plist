@@ -4,5 +4,7 @@
 <dict>
   <key>LSUIElement</key>
   <true/>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Batarya Yöneticisi, bağlı Bluetooth cihazların (klavye, fare, kulaklık) pil yüzdelerini okumak için Bluetooth erişimi ister. Cihazlara hiçbir şey yazmaz.</string>
 </dict>
 </plist>
