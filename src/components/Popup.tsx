@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BatteryCharging, Bluetooth, Gamepad2, Headphones, Keyboard, Laptop, Mouse, RefreshCw, Settings, Tablet, Usb, Circle
+  BatteryCharging, Bluetooth, Gamepad2, Headphones, Keyboard, Laptop, Mouse, RefreshCw, Settings, Tablet, Usb, Circle, BatteryWarning
 } from "lucide-react";
 import { getDevices, onEvent, openSettings, refreshDevices, resizePopup } from "../api/tauri";
 import { t, tv } from "../i18n";
 import type { Config, Device, LanguageId, Snapshot } from "../types/app";
+import { BosDurum, Dugme, SimgeDugmesi, UygulamaKabugu } from "./ayarlar";
 
 // Tek ikon boyutu: 16 px, çizgi 2 (masaüstü standardı §3A).
 const IKON = 16;
@@ -103,27 +104,36 @@ export const Popup: React.FC<{ config: Config; newVersion?: string | null }> = (
   const scanning = snap?.scanning ?? true;
   const first = !snap || (snap.scannedAt === null && snap.scanning);
 
+  const logo = <img src="/logo.png" alt="" />;
+  const bos = !first && devices.length === 0;
   return (
-    <div className="pop" ref={shell}>
-      {first && devices.length === 0 && <div className="pop-empty">{t(lang, "scanning")}</div>}
-      {!first && devices.length === 0 && <div className="pop-empty">{t(lang, "noDevices")}</div>}
-      {devices.map((d) => (
-        <Row key={d.id} d={d} lang={lang} low={config.settings.lowThreshold} nowSec={nowSec} />
-      ))}
-      {newVersion && (
-        <button type="button" className="pop-guncelleme" onClick={() => void openSettings()}>
-          {tv(lang, "updateBanner", newVersion)}
-        </button>
-      )}
-      <div className="pop-foot">
-        <button type="button" className="tarus-icon-button" title={t(lang, "refresh")} onClick={() => void refreshDevices()}>
-          <RefreshCw size={IKON} strokeWidth={CIZGI} className={scanning ? "spin" : ""} />
-        </button>
-        <span className="pop-foot-title">{t(lang, "appTitle")}</span>
-        <button type="button" className="tarus-icon-button" title={t(lang, "settings")} onClick={() => void openSettings()}>
-          <Settings size={IKON} strokeWidth={CIZGI} />
-        </button>
-      </div>
+    <div ref={shell} className="bm-kabuk-kok">
+      <UygulamaKabugu
+        kip="kompakt" uygulama={t(lang, "appTitle")} simge={logo}
+        baslikSag={
+          <>
+            <SimgeDugmesi simge={RefreshCw} etiket={t(lang, "refresh")} className={scanning ? "spin" : ""} onClick={() => void refreshDevices()} />
+            <SimgeDugmesi simge={Settings} etiket={t(lang, "settings")} onClick={() => void openSettings()} />
+          </>
+        }
+        durum={<span>{first ? t(lang, "scanning") : `${devices.length} ${t(lang, "deviceCount")}`}</span>}
+      >
+        {first && devices.length === 0 && <div className="pop-empty">{t(lang, "scanning")}</div>}
+        {bos && (
+          <BosDurum
+            kompakt simge={BatteryWarning} baslik={t(lang, "noDevicesTitle")} aciklama={t(lang, "noDevices")}
+            eylem={<Dugme gorunum="birincil" simge={RefreshCw} onClick={() => void refreshDevices()}>{t(lang, "refresh")}</Dugme>}
+          />
+        )}
+        {devices.map((d) => (
+          <Row key={d.id} d={d} lang={lang} low={config.settings.lowThreshold} nowSec={nowSec} />
+        ))}
+        {newVersion && (
+          <button type="button" className="pop-guncelleme" onClick={() => void openSettings()}>
+            {tv(lang, "updateBanner", newVersion)}
+          </button>
+        )}
+      </UygulamaKabugu>
     </div>
   );
 };

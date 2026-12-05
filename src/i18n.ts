@@ -3,7 +3,9 @@ import type { LanguageId } from "./types/app";
 const TR: Record<string, string> = {
   appTitle: "Batarya Yöneticisi",
   scanning: "Cihazlar taranıyor…",
-  noDevices: "Pil bilgisi veren bağlı cihaz bulunamadı",
+  noDevices: "Pil bilgisi veren bağlı cihaz bulunamadı.",
+  noDevicesTitle: "Cihaz Yok",
+  deviceCount: "cihaz",
   refresh: "Yenile",
   settings: "Ayarlar",
   bluetooth: "Bluetooth",
@@ -69,7 +71,9 @@ const TR: Record<string, string> = {
 const EN: Record<string, string> = {
   appTitle: "Batarya Yöneticisi",
   scanning: "Scanning devices…",
-  noDevices: "No connected device reporting battery found",
+  noDevices: "No connected device reporting battery found.",
+  noDevicesTitle: "No Devices",
+  deviceCount: "devices",
   refresh: "Refresh",
   settings: "Settings",
   bluetooth: "Bluetooth",

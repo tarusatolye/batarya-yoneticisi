@@ -10,6 +10,8 @@
   --bm-popup-genislik: 340px;
   --bm-popup-azami: 880px;      /* sabit üst sınır: 100vh KULLANILMAZ (pencereyi kırpar) */
   --bm-pil-cubugu: 5px;
+  /* Uygulama rengi (marka.json: batarya-yoneticisi.renk). Kit, ana pencere ve Ayarlar'da --accent'i buna bağlar. */
+  --uygulama-renk: #16A34A;
 }
 
 html, body, #root { margin: 0; height: auto; }
@@ -36,12 +38,8 @@ button { font-family: inherit; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---- Açılır pencere ---- */
-.pop {
-  width: var(--bm-popup-genislik); max-height: var(--bm-popup-azami); overflow-y: auto;
-  background: var(--yuzey-panel); border: 1px solid var(--bdr-2); border-radius: var(--r-lg);
-  padding: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-2);
-}
+/* ---- Açılır pencere: kabuk (UygulamaKabugu kip=kompakt) + cihaz kartları ---- */
+.bm-kabuk-kok { width: var(--bm-popup-genislik); max-height: var(--bm-popup-azami); overflow-y: auto; }
 .pop-empty { padding: var(--sp-5) var(--sp-3); text-align: center; color: var(--muted); }
 .dev {
   display: flex; align-items: center; gap: var(--sp-3);
@@ -71,8 +69,6 @@ button { font-family: inherit; }
   background: var(--success); transition: width var(--t-fast);
 }
 .bar-low { background: var(--danger); }
-.pop-foot { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-1) var(--sp-1) 0; }
-.pop-foot-title { font-size: var(--fs-xs); color: var(--muted); }
 
 /* ---- Güncelleme şeridi (açılır pencere) ---- */
 .pop-guncelleme {
@@ -85,5 +81,3 @@ button { font-family: inherit; }
 .bm-esik { display: inline-flex; align-items: center; gap: var(--sp-3); font-variant-numeric: tabular-nums; }
 .bm-esik .tarus-kaydirici { width: calc(var(--sp-8) * 4); }
 
-/* İkonlar tek boyut (--sp-4 = 16px); taşma/kayma yapmaz */
-.pop svg { width: var(--sp-4); height: var(--sp-4); flex-shrink: 0; }
