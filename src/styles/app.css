@@ -36,8 +36,7 @@ button { font-family: inherit; }
 .bm-kabuk-kok { width: calc(var(--sp-1) * 85); max-height: calc(var(--sp-1) * 220); overflow-y: auto; }
 .pop-empty { padding: var(--sp-5) var(--sp-3); text-align: center; color: var(--muted); }
 .dev {
-  display: flex; align-items: center; gap: var(--sp-3);
-  background: var(--yuzey-kart); border: 1px solid var(--bdr-1); border-radius: var(--r-md);
+  flex-direction: row; align-items: center; gap: var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
 }
 .dev-low { border-color: var(--danger); }
@@ -55,10 +54,8 @@ button { font-family: inherit; }
 }
 .dev-charge { color: var(--success-text, var(--success)); }
 .dev-na { color: var(--muted); font-weight: 400; }
-/* Pil çubuğu: kit ilerleme izi (.tarus-ayar-ilerleme); dolgu rengi popup'ta ikincil renk, düşükte --danger */
+/* Pil çubuğu: kit IlerlemeCubugu bileşeni */
 .bm-pil { margin-top: var(--sp-1); }
-.bm-pil > span { background: var(--vurgu-ikincil, var(--success)); }
-.bm-pil.is-dusuk > span { background: var(--danger); }
 
 /* Güncelleme şeridi (açılır pencere): kit düğmesi tam genişlikte */
 .pop-guncelleme { width: 100%; }

@@ -5,6 +5,7 @@ import {
 import { getDevices, onEvent } from "../api/tauri";
 import { t } from "../i18n";
 import type { Device, LanguageId, Snapshot } from "../types/app";
+import { IlerlemeCubugu, Kart } from "./ayarlar";
 
 // Tek ikon boyutu: 16 px, çizgi 2 (masaüstü standardı §3A).
 export const IKON = 16;
@@ -32,7 +33,7 @@ export const CihazSatiri: React.FC<{ d: Device; lang: LanguageId; low: number; n
   const isLow = d.supported && pct !== null && pct <= low && !d.charging;
   const part = d.part ? ` · ${t(lang, d.part)}` : "";
   return (
-    <div className={`dev ${isLow ? "dev-low" : ""} ${vurgu ? "dev-vurgu" : ""}`}>
+    <Kart className={`dev ${isLow ? "dev-low" : ""} ${vurgu ? "dev-vurgu" : ""}`}>
       <div className="dev-icon">{ICONS[d.kind] ?? ICONS.other}</div>
       <div className="dev-main">
         <div className="dev-name">{d.name}{part}</div>
@@ -47,7 +48,7 @@ export const CihazSatiri: React.FC<{ d: Device; lang: LanguageId; low: number; n
           )}
         </div>
         {d.supported && pct !== null && (
-          <div className={`tarus-ayar-ilerleme bm-pil ${isLow ? "is-dusuk" : ""}`}><span style={{ width: `${pct}%` }} /></div>
+          <IlerlemeCubugu deger={pct} durum={isLow ? "dusuk" : "vurgu"} etiket={`${d.name} ${pct}%`} className="bm-pil" />
         )}
       </div>
       <div className="dev-pct">
@@ -60,7 +61,7 @@ export const CihazSatiri: React.FC<{ d: Device; lang: LanguageId; low: number; n
           <span className="dev-na">—</span>
         )}
       </div>
-    </div>
+    </Kart>
   );
 };
 

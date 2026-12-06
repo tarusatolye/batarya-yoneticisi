@@ -5,8 +5,8 @@ import { t } from "../i18n";
 import { checkForUpdate, downloadAndInstall, restart, type UpdateState } from "../updater";
 import type { AppInfo, Config } from "../types/app";
 import {
-  Anahtar, AyarBolumu, AyarlarSayfasi, AyarSatiri, BosDurum, Dugme, GenelBolumu, GuncellemeKarti, HakkindaSayfasi, Secim,
-  TemaBolumu, UygulamaKabugu, YanMenu, YAN_AYARLAR, YAN_HAKKINDA
+  Anahtar, AyarBolumu, AyarlarSayfasi, AyarSatiri, BosDurum, Dugme, GenelBolumu, GuncellemeKarti, HakkindaSayfasi,
+  Kaydirici, Secim, TemaBolumu, UygulamaKabugu, YanMenu, YAN_AYARLAR, YAN_HAKKINDA
 } from "./ayarlar";
 import { CihazSatiri, useCihazlar } from "./Cihazlar";
 
@@ -80,11 +80,10 @@ export const AnaPencere: React.FC<Props> = ({ config, reload }) => {
         </AyarSatiri>
         <AyarSatiri etiket={t(lang, "threshold")}>
           <span className="bm-esik">
-            <input
-              className="tarus-kaydirici" type="range" min={5} max={50} step={5} value={s.lowThreshold}
-              aria-label={t(lang, "threshold")}
-              style={{ "--kaydirici-dolu": `${((s.lowThreshold - 5) / 45) * 100}%` } as React.CSSProperties}
-              onChange={(e) => save({ ...s, lowThreshold: Number(e.target.value) })}
+            <Kaydirici
+              min={5} max={50} adim={5} deger={s.lowThreshold}
+              etiket={t(lang, "threshold")}
+              onDegis={(v) => save({ ...s, lowThreshold: v })}
             />
             <b>{s.lowThreshold}%</b>
           </span>
