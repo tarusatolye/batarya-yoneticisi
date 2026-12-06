@@ -158,7 +158,8 @@ export const AnaPencere: React.FC<Props> = ({ config, reload }) => {
 
   return (
     <UygulamaKabugu
-      uygulama={t(lang, "appTitle")} simge={logo}
+      uygulama={t(lang, "appTitle")} simge={logo} surum={info?.version ?? ""}
+      onBaglanti={(u) => void openExternal(u)}
       yan={<YanMenu dil={lang} aktif={sayfa} onSec={setSayfa} ogeler={[{ id: CIHAZLAR, ad: t(lang, "tabDevices"), simge: Smartphone }]} />}
     >
       {sayfa === YAN_AYARLAR ? ayarlar : sayfa === YAN_HAKKINDA ? hakkinda : cihazlar}

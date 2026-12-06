@@ -27,7 +27,7 @@ export const Popup: React.FC<{ config: Config; newVersion?: string | null }> = (
   return (
     <div ref={shell} className="bm-kabuk-kok">
       <UygulamaKabugu
-        kip="kompakt" uygulama={t(lang, "appTitle")} simge={logo}
+        kip="kompakt" uygulama={t(lang, "appTitle")} simge={logo} surum=""
         baslikSag={
           <>
             <SimgeDugmesi simge={RefreshCw} etiket={t(lang, "refresh")} className={scanning ? "spin" : ""} onClick={() => void refreshDevices()} />
