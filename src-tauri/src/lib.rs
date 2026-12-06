@@ -551,6 +551,32 @@ pub fn run() {
                 show_main(&handle, Some("cihazlar"));
             }
 
+            // Popup sistem stili: macOS vibrancy (popover), Windows Mica. Saydam pencere + CSS'te şeffaf zemin.
+            if let Some(popup) = handle.get_webview_window("popup") {
+                use tauri::utils::config::WindowEffectsConfig;
+                #[cfg(target_os = "macos")]
+                let fx = Some(WindowEffectsConfig {
+                    effects: vec![tauri::window::Effect::Popover],
+                    state: Some(tauri::window::EffectState::Active),
+                    radius: Some(10.0),
+                    color: None,
+                    ..Default::default()
+                });
+                #[cfg(target_os = "windows")]
+                let fx = Some(WindowEffectsConfig {
+                    effects: vec![tauri::window::Effect::Mica],
+                    state: None,
+                    radius: None,
+                    color: None,
+                    ..Default::default()
+                });
+                #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+                let fx: Option<WindowEffectsConfig> = None;
+                if let Some(fx) = fx {
+                    let _ = popup.set_effects(fx);
+                }
+            }
+
             // Bildirim izni (macOS'ta ilk seferde sorulur)
             let _ = handle.notification().request_permission();
 

@@ -69,7 +69,7 @@ button { font-family: inherit; }
 }
 .bar-fill {
   width: var(--pil-dolu, 0%); height: 100%; border-radius: var(--r-pill);
-  background: var(--success); transition: width var(--t-fast);
+  background: var(--vurgu-ikincil, var(--success)); transition: width var(--t-fast);  /* popup (sistem stili): uygulama rengi yalnız ikincil */
 }
 .bar-low { background: var(--danger); }
 
