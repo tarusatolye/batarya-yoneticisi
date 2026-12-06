@@ -154,8 +154,61 @@ fn query_one(dev: &HidDevice, idx: u8, hid_path: &str, fallback: &str) -> Option
     Some(d)
 }
 
+/// HID erişimi TEK, uzun ömürlü iş parçacığında yapılır.
+/// Neden: hidapi (macOS) `HidApi::new`/`refresh_devices` içinde bir IOHIDManager kurar ve cihaz ekleme
+/// geri çağrısında cihazları *çağıran thread'in* run loop'una bağlar. Her taramada yeni kısa ömürlü bir
+/// thread'de `HidApi::new` çağırmak (eskiden `scan_async`) her seferinde yeni bir yönetici + run loop
+/// oluşturup yıkıyordu; ölmüş/bozuk run loop'a `CFRunLoopAddSource` yapılınca macOS
+/// `__CFCheckCFInfoPACSignature` / `_CFAssertMismatchedTypeID` ile EXC_BREAKPOINT veriyor (çökme raporları).
+/// Tek thread + tek `HidApi` örneği: yönetici bir kez kurulur, taramalar sıraya girer (aynı anda en çok bir HID işi).
+type Istek = std::sync::mpsc::Sender<Vec<Device>>;
+
+fn hid_isci() -> &'static std::sync::Mutex<std::sync::mpsc::Sender<Istek>> {
+    static ISCI: std::sync::OnceLock<std::sync::Mutex<std::sync::mpsc::Sender<Istek>>> = std::sync::OnceLock::new();
+    ISCI.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Istek>();
+        std::thread::Builder::new()
+            .name("hid-isci".into())
+            .spawn(move || {
+                let mut api: Option<HidApi> = None;
+                let mut yeni = false;
+                for yanit in rx {
+                    if api.is_none() {
+                        api = HidApi::new().ok();
+                        yeni = true; // `new` zaten listeledi
+                    }
+                    let out = match api.as_mut() {
+                        Some(a) => {
+                            if !yeni && a.refresh_devices().is_err() {
+                                api = None;
+                                Vec::new()
+                            } else {
+                                yeni = false;
+                                tara(api.as_ref().unwrap())
+                            }
+                        }
+                        None => Vec::new(),
+                    };
+                    let _ = yanit.send(out);
+                }
+            })
+            .expect("hid-isci thread");
+        std::sync::Mutex::new(tx)
+    })
+}
+
 pub fn read_devices() -> Vec<Device> {
-    let Ok(api) = HidApi::new() else { return vec![] };
+    let (tx, rx) = std::sync::mpsc::channel();
+    {
+        let isci = hid_isci().lock().unwrap_or_else(|e| e.into_inner());
+        if isci.send(tx).is_err() {
+            return vec![];
+        }
+    }
+    rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap_or_default()
+}
+
+fn tara(api: &HidApi) -> Vec<Device> {
     let mut out = Vec::new();
     let mut seen_paths = Vec::new();
     for info in api.device_list() {
@@ -168,7 +221,7 @@ pub fn read_devices() -> Vec<Device> {
             continue;
         }
         seen_paths.push(path.clone());
-        let Ok(dev) = info.open_device(&api) else { continue };
+        let Ok(dev) = info.open_device(api) else { continue };
         let product = info.product_string().unwrap_or("Logitech").to_string();
         let is_receiver = product.to_lowercase().contains("receiver");
         let indices: Vec<u8> = if is_receiver { (1..=6).collect() } else { vec![0xFF] };
@@ -184,6 +237,22 @@ pub fn read_devices() -> Vec<Device> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Çökme regresyonu: elle çalıştırılır (`cargo test hid_zorlama -- --ignored --nocapture`).
+    /// Çok sayıda kısa ömürlü thread'den eşzamanlı taramalar; eski kodda IOHIDManager çökmesi üretiyordu.
+    #[test]
+    #[ignore]
+    fn hid_zorlama() {
+        let sn: u64 = std::env::var("ZORLAMA_SN").ok().and_then(|v| v.parse().ok()).unwrap_or(30);
+        let bit = std::time::Instant::now() + std::time::Duration::from_secs(sn);
+        let mut n = 0u32;
+        while std::time::Instant::now() < bit {
+            let hs: Vec<_> = (0..4).map(|_| std::thread::spawn(|| read_devices().len())).collect();
+            for h in hs { h.join().unwrap(); }
+            n += 1;
+        }
+        println!("tamamlanan tur: {n}");
+    }
 
     #[test]
     fn request_layout() {
