@@ -261,6 +261,14 @@ fn update_tray_main(app: &AppHandle) {
             want.push((format!("dev-{}", d.id), Some((d.kind.clone(), d.percent.unwrap_or(0))), tip, 0));
         }
     }
+    // Ana simge: cihaz simgeleri varken gizli; hiç cihaz simgesi yoksa (mod «Hiçbiri» ya da cihaz yok) geri gelir.
+    // Geçiş temiz olsun diye: önce gösterilecekse hemen göster (simge hiç eksik kalmaz), gizlenecekse cihaz simgeleri kurulduktan sonra gizle.
+    let ana_gorunur = want.is_empty();
+    if ana_gorunur {
+        if let Some(tray) = app.tray_by_id("main") {
+            let _ = tray.set_visible(true);
+        }
+    }
     let light = plat::taskbar_is_light();
     let sablon = cfg!(target_os = "macos");
     let st = app.state::<AppState>();
@@ -298,19 +306,28 @@ fn update_tray_main(app: &AppHandle) {
             let b = b.icon_templated(img);
             #[cfg(not(target_os = "macos"))]
             let b = b.icon(img);
-            let b = b
+            let mut b = b
                 .tooltip(tip.as_str())
                 .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| tray_menu_event(app, event.id.as_ref()))
                 .on_tray_icon_event(move |tray, event| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
                         tray_click(tray.app_handle(), rect, dev_id.clone());
                     }
                 });
+            if let Ok(menu) = build_menu(app, &lang) {
+                b = b.menu(&menu);
+            }
             if b.build(app).is_err() {
                 continue; // oluşturulamadı: önbelleğe yazma, sonraki turda yeniden dene
             }
         }
         cache.insert(id, anahtar);
+    }
+    if !ana_gorunur && !cache.is_empty() {
+        if let Some(tray) = app.tray_by_id("main") {
+            let _ = tray.set_visible(false);
+        }
     }
 }
 
@@ -441,10 +458,25 @@ fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 fn rebuild_tray_menu(app: &AppHandle, lang: &str) {
-    if let Some(tray) = app.tray_by_id("main") {
-        if let Ok(menu) = build_menu(app, lang) {
-            let _ = tray.set_menu(Some(menu));
+    let mut ids: Vec<String> = vec!["main".to_string()];
+    ids.extend(app.state::<AppState>().tray_cache.lock().unwrap().keys().cloned());
+    for id in ids {
+        if let Some(tray) = app.tray_by_id(&id) {
+            if let Ok(menu) = build_menu(app, lang) {
+                let _ = tray.set_menu(Some(menu));
+            }
         }
+    }
+}
+
+/// Tepsi menüsü (ana simge ve her cihaz simgesi için aynı).
+fn tray_menu_event(app: &AppHandle, id: &str) {
+    match id {
+        "open" => show_main(app, Some("cihazlar")),
+        "refresh" => scan_async(app),
+        "settings" => show_main(app, Some("ayarlar")),
+        "quit" => app.exit(0),
+        _ => {}
     }
 }
 
@@ -506,13 +538,7 @@ pub fn run() {
             } else if let Some(icon) = app.default_window_icon() {
                 tray = tray.icon(icon.clone());
             }
-            tray.on_menu_event(|app, event| match event.id.as_ref() {
-                "open" => show_main(app, Some("cihazlar")),
-                "refresh" => scan_async(app),
-                "settings" => show_main(app, Some("ayarlar")),
-                "quit" => app.exit(0),
-                _ => {}
-            })
+            tray.on_menu_event(|app, event| tray_menu_event(app, event.id.as_ref()))
             .on_tray_icon_event(|tray, event| {
                 if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
                     tray_click(tray.app_handle(), rect, None);
