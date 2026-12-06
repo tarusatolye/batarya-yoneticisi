@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { BatteryWarning, RefreshCw, Settings } from "lucide-react";
-import { openSettings, refreshDevices, resizePopup } from "../api/tauri";
+import { onVurgu, openSettings, refreshDevices, resizePopup } from "../api/tauri";
 import { t, tv } from "../i18n";
 import type { Config } from "../types/app";
 import { BosDurum, Dugme, SimgeDugmesi, UygulamaKabugu } from "./ayarlar";
@@ -10,6 +10,18 @@ export const Popup: React.FC<{ config: Config; newVersion?: string | null }> = (
   const lang = config.settings.language;
   const { devices, scanning, first, nowSec } = useCihazlar();
   const shell = useRef<HTMLDivElement>(null);
+  // Tepsideki cihaz simgesine tıklanınca o cihaz kısa süre vurgulanır
+  const [vurgu, setVurgu] = useState<string | null>(null);
+  useEffect(() => {
+    let un: (() => void) | undefined;
+    let zaman: number | undefined;
+    void onVurgu((id) => {
+      setVurgu(id);
+      window.clearTimeout(zaman);
+      zaman = window.setTimeout(() => setVurgu(null), 4000);
+    }).then((u) => (un = u));
+    return () => { un?.(); window.clearTimeout(zaman); };
+  }, []);
 
   // İçeriğe göre pencere boyutu
   useEffect(() => {
@@ -44,7 +56,7 @@ export const Popup: React.FC<{ config: Config; newVersion?: string | null }> = (
           />
         )}
         {devices.map((d) => (
-          <CihazSatiri key={d.id} d={d} lang={lang} low={config.settings.lowThreshold} nowSec={nowSec} />
+          <CihazSatiri key={d.id} d={d} lang={lang} low={config.settings.lowThreshold} nowSec={nowSec} vurgu={vurgu === d.id} />
         ))}
         {newVersion && (
           <button type="button" className="pop-guncelleme" onClick={() => void openSettings("hakkinda")}>

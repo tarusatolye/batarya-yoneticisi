@@ -98,7 +98,7 @@ fn self_test() -> i32 {
     let req = hidpp::build_request(1, 0, 0, &[0x10, 0x04]);
     check("HID++ request layout", req[0] == 0x11 && req[1] == 1 && req[4] == 0x10);
     check("HID++ unified battery parse", hidpp::parse_battery(0x1004, &[64, 8, 1, 0]) == Some((64, true)));
-    check("tray icon size", tray_icon::digits_icon(42, true).len() == tray_icon::SIZE * tray_icon::SIZE * 4);
+    check("tray icon size", tray_icon::device_icon("keyboard", Some(42), true, false).len() == tray_icon::SIZE * tray_icon::SIZE * 4);
     check(
         "windows JSON parser",
         battery::parse_windows_json("{\"bt\":[{\"id\":\"x\",\"name\":\"MX Keys\",\"cls\":\"Bluetooth\",\"pct\":55}],\"batt\":null,\"host\":\"PC\"}").first().and_then(|d| d.percent) == Some(55),

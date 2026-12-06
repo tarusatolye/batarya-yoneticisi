@@ -27,12 +27,12 @@ function ago(lang: LanguageId, ts: number, nowSec: number): string {
   return `${Math.floor(d / 60)} ${t(lang, "minutesAgo")}`;
 }
 
-export const CihazSatiri: React.FC<{ d: Device; lang: LanguageId; low: number; nowSec: number }> = ({ d, lang, low, nowSec }) => {
+export const CihazSatiri: React.FC<{ d: Device; lang: LanguageId; low: number; nowSec: number; vurgu?: boolean }> = ({ d, lang, low, nowSec, vurgu }) => {
   const pct = d.percent;
   const isLow = d.supported && pct !== null && pct <= low && !d.charging;
   const part = d.part ? ` · ${t(lang, d.part)}` : "";
   return (
-    <div className={`dev ${isLow ? "dev-low" : ""}`}>
+    <div className={`dev ${isLow ? "dev-low" : ""} ${vurgu ? "dev-vurgu" : ""}`}>
       <div className="dev-icon">{ICONS[d.kind] ?? ICONS.other}</div>
       <div className="dev-main">
         <div className="dev-name">{d.name}{part}</div>

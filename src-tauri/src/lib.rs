@@ -41,6 +41,8 @@ struct AppState {
     /// Tepsi simgesi dikdörtgeni (fiziksel px): x, y, w, h
     tray_rect: Mutex<Option<(f64, f64, f64, f64)>>,
     last_hidden: Mutex<Option<Instant>>,
+    /// Cihaz tepsi simgeleri: tepsi kimliği → son çizilen durum anahtarı (aynı durumda yeniden set_icon yok)
+    tray_cache: Mutex<std::collections::HashMap<String, String>>,
 }
 
 #[derive(Serialize)]
@@ -216,36 +218,111 @@ fn notify_low(app: &AppHandle, d: &Device, lang: &str) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
+/// Tepsi cihaz simgesi sınırı: bunun üstünde en düşük pilli (SINIR-1) cihaz + «+N» özet simgesi gösterilir.
+const TRAY_SINIR: usize = 6;
+const OZET_ID: &str = "dev-ozet";
+
+/// Tepsi güncellemesi ana iş parçacığında yapılır (macOS menü çubuğu öğeleri yalnız orada oluşturulur/değiştirilir).
 fn update_tray(app: &AppHandle) {
-    let Some(tray) = app.tray_by_id("main") else { return };
-    let (lowest, show, lang) = {
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || update_tray_main(&a));
+}
+
+fn update_tray_main(app: &AppHandle) {
+    let (devices, mode, lang) = {
         let st = app.state::<AppState>();
         let m = st.store.lock().unwrap();
-        (battery::lowest(&m.devices).cloned(), m.config.settings.tray_show_lowest, m.config.settings.language.clone())
+        (m.devices.clone(), m.config.settings.tray_mode.clone(), m.config.settings.language.clone())
     };
-    let title = match &lowest {
-        Some(d) => format!("Batarya Yöneticisi — {}: {}%", d.name, d.percent.unwrap_or(0)),
-        None => if lang == "en" { "Battery Manager".to_string() } else { "Batarya Yöneticisi".to_string() },
-    };
-    let _ = tray.set_tooltip(Some(title));
-    let pct = if show { lowest.and_then(|d| d.percent) } else { None };
-    #[cfg(target_os = "macos")]
-    {
-        let _ = tray.set_title(pct.map(|p| format!("{p}%")));
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(if lang == "en" { "Battery Manager" } else { "Batarya Yöneticisi" }));
     }
-    #[cfg(not(target_os = "macos"))]
-    {
-        match pct {
-            Some(p) if p < 100 => {
-                let rgba = tray_icon::digits_icon(p, !plat::taskbar_is_light());
-                let _ = tray.set_icon(Some(tauri::image::Image::new_owned(rgba, tray_icon::SIZE as u32, tray_icon::SIZE as u32)));
-            }
-            _ => {
-                if let Ok(img) = tauri::image::Image::from_bytes(tray_icon_bytes()) {
-                    let _ = tray.set_icon(Some(img));
-                }
+    // İstenen simgeler: (tepsi kimliği, tür, yüzde, ipucu)
+    let mut want: Vec<(String, Option<(String, u8)>, String, usize)> = Vec::new(); // kimlik, (tür,yüzde), ipucu, özet sayısı
+    if mode == "each" {
+        let mut list: Vec<&Device> = devices.iter().filter(|d| d.supported && d.percent.is_some()).collect();
+        let fazla = list.len().saturating_sub(TRAY_SINIR);
+        if fazla > 0 {
+            // en düşük pilliler kalır; kalanlar özet simgesinde
+            list.sort_by_key(|d| d.percent.unwrap_or(100));
+            let gizli: Vec<&Device> = list.split_off(TRAY_SINIR - 1);
+            let ozet_ipucu = gizli
+                .iter()
+                .map(|d| format!("{}: {}%", d.name, d.percent.unwrap_or(0)))
+                .collect::<Vec<_>>()
+                .join("\n");
+            want.push((OZET_ID.to_string(), None, ozet_ipucu, gizli.len()));
+        }
+        list.sort_by(|a, b| a.id.cmp(&b.id)); // sabit sıra: simgeler yer değiştirmez
+        for d in list {
+            let part = d.part.as_ref().map(|p| format!(" ({p})")).unwrap_or_default();
+            let sarj = if d.charging == Some(true) { if lang == "en" { ", charging" } else { ", şarj oluyor" } } else { "" };
+            let tip = format!("{}{}: {}%{}", d.name, part, d.percent.unwrap_or(0), sarj);
+            want.push((format!("dev-{}", d.id), Some((d.kind.clone(), d.percent.unwrap_or(0))), tip, 0));
+        }
+    }
+    let light = plat::taskbar_is_light();
+    let sablon = cfg!(target_os = "macos");
+    let st = app.state::<AppState>();
+    let mut cache = st.tray_cache.lock().unwrap();
+    // Kalkan cihazların simgelerini kaldır
+    let keep: HashSet<&String> = want.iter().map(|w| &w.0).collect();
+    let stale: Vec<String> = cache.keys().filter(|k| !keep.contains(k)).cloned().collect();
+    for id in stale {
+        let _ = app.remove_tray_by_id(&id);
+        cache.remove(&id);
+    }
+    for (id, kd, tip, extra) in want {
+        let anahtar = match &kd {
+            Some((k, p)) => format!("{k}|{p}|{tip}|{light}"),
+            None => format!("ozet|{extra}|{tip}|{light}"),
+        };
+        if cache.get(&id) == Some(&anahtar) {
+            continue; // aynı durum: gereksiz set_icon yok
+        }
+        let rgba = match &kd {
+            Some((k, p)) => tray_icon::device_icon(k, Some(*p), !light, sablon),
+            None => tray_icon::summary_icon(extra, !light, sablon),
+        };
+        let img = tauri::image::Image::new_owned(rgba, tray_icon::SIZE as u32, tray_icon::SIZE as u32);
+        if let Some(tray) = app.tray_by_id(&id) {
+            #[cfg(target_os = "macos")]
+            let _ = tray.set_icon_templated(Some(img));
+            #[cfg(not(target_os = "macos"))]
+            let _ = tray.set_icon(Some(img));
+            let _ = tray.set_tooltip(Some(tip.as_str()));
+        } else {
+            let dev_id = if kd.is_some() { id.strip_prefix("dev-").map(|s| s.to_string()) } else { None };
+            let b = TrayIconBuilder::with_id(id.clone());
+            #[cfg(target_os = "macos")]
+            let b = b.icon_templated(img);
+            #[cfg(not(target_os = "macos"))]
+            let b = b.icon(img);
+            let b = b
+                .tooltip(tip.as_str())
+                .show_menu_on_left_click(false)
+                .on_tray_icon_event(move |tray, event| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
+                        tray_click(tray.app_handle(), rect, dev_id.clone());
+                    }
+                });
+            if b.build(app).is_err() {
+                continue; // oluşturulamadı: önbelleğe yazma, sonraki turda yeniden dene
             }
         }
+        cache.insert(id, anahtar);
+    }
+}
+
+/// Tepsi simgesine (ana ya da cihaz) sol tık: popup'ı o simgenin altında aç/kapat; cihaz simgesiyse o cihazı vurgula.
+fn tray_click(app: &AppHandle, rect: tauri::Rect, device: Option<String>) {
+    let scale = app.get_webview_window("popup").and_then(|w| w.scale_factor().ok()).unwrap_or(1.0);
+    let p = rect.position.to_physical::<f64>(scale);
+    let s = rect.size.to_physical::<f64>(scale);
+    *app.state::<AppState>().tray_rect.lock().unwrap() = Some((p.x, p.y, s.width, s.height));
+    toggle_popup(app);
+    if let Some(id) = device {
+        let _ = app.emit("highlight-device", id);
     }
 }
 
@@ -406,7 +483,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .manage(AppState { store: store.clone(), tray_rect: Mutex::new(None), last_hidden: Mutex::new(None) })
+        .manage(AppState { store: store.clone(), tray_rect: Mutex::new(None), last_hidden: Mutex::new(None), tray_cache: Mutex::new(Default::default()) })
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -438,15 +515,7 @@ pub fn run() {
             })
             .on_tray_icon_event(|tray, event| {
                 if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
-                    let app = tray.app_handle();
-                    let scale = app
-                        .get_webview_window("popup")
-                        .and_then(|w| w.scale_factor().ok())
-                        .unwrap_or(1.0);
-                    let p = rect.position.to_physical::<f64>(scale);
-                    let s = rect.size.to_physical::<f64>(scale);
-                    *app.state::<AppState>().tray_rect.lock().unwrap() = Some((p.x, p.y, s.width, s.height));
-                    toggle_popup(app);
+                    tray_click(tray.app_handle(), rect, None);
                 }
             })
             .build(app)?;

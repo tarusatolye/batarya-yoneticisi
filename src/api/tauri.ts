@@ -19,7 +19,7 @@ const MOCK_SNAPSHOT: Snapshot = {
   ]
 };
 const MOCK_CONFIG: Config = {
-  settings: { language: "tr", theme: "system", startAtLogin: false, lowThreshold: 20, notifyLow: true, trayShowLowest: true, refreshSeconds: 60, showInternal: true, autoUpdateCheck: true, lastUpdateCheck: 0 }
+  settings: { language: "tr", theme: "system", startAtLogin: false, lowThreshold: 20, notifyLow: true, trayMode: "none", refreshSeconds: 60, showInternal: true, autoUpdateCheck: true, lastUpdateCheck: 0 }
 };
 let mockConfig: Config = JSON.parse(JSON.stringify(MOCK_CONFIG));
 
@@ -50,6 +50,11 @@ export const openSettings = (page?: string) => isTauriRuntime() ? invoke<void>("
 export async function onNavigate(cb: (page: string) => void): Promise<UnlistenFn> {
   if (!isTauriRuntime()) return () => {};
   return listen<string>("navigate", (e) => cb(e.payload));
+}
+
+export async function onVurgu(cb: (id: string) => void): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<string>("highlight-device", (e) => cb(e.payload));
 }
 
 export async function onEvent(name: string, cb: () => void): Promise<UnlistenFn> {

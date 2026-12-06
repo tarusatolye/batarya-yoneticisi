@@ -29,7 +29,8 @@ export interface Settings {
   startAtLogin: boolean;
   lowThreshold: number;
   notifyLow: boolean;
-  trayShowLowest: boolean;
+  /** Tepside cihaz simgeleri: "none" (yalnız uygulama simgesi) | "each" (her cihaz ayrı) */
+  trayMode: "none" | "each";
   refreshSeconds: number;
   showInternal: boolean;
   autoUpdateCheck: boolean;

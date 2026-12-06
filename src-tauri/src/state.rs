@@ -13,8 +13,8 @@ pub struct Settings {
     /// Düşük pil eşiği (%)
     pub low_threshold: u8,
     pub notify_low: bool,
-    /// Tepsi/menü çubuğu simgesinde en düşük pilli cihazın yüzdesi
-    pub tray_show_lowest: bool,
+    /// Tepsi simgeleri: "none" (yalnız uygulama simgesi, varsayılan) | "each" (her cihaz için ayrı simge)
+    pub tray_mode: String,
     /// Yenileme aralığı (saniye)
     pub refresh_seconds: u32,
     /// Bu bilgisayarın kendi pilini de listele
@@ -32,7 +32,7 @@ impl Default for Settings {
             start_at_login: false,
             low_threshold: 20,
             notify_low: true,
-            tray_show_lowest: true,
+            tray_mode: "none".into(),
             refresh_seconds: 60,
             show_internal: true,
             auto_update_check: true,
@@ -46,6 +46,9 @@ impl Settings {
     pub fn sanitized(mut self) -> Self {
         self.low_threshold = self.low_threshold.clamp(1, 90);
         self.refresh_seconds = self.refresh_seconds.clamp(15, 3600);
+        if self.tray_mode != "each" {
+            self.tray_mode = "none".into();
+        }
         if self.language != "en" {
             self.language = "tr".into();
         }

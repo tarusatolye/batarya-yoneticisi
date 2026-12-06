@@ -90,7 +90,11 @@ export const AnaPencere: React.FC<Props> = ({ config, reload }) => {
           </span>
         </AyarSatiri>
         <AyarSatiri etiket={t(lang, "trayShow")} aciklama={t(lang, "trayShowDesc")}>
-          <Anahtar acik={s.trayShowLowest} onDegis={(v) => save({ ...s, trayShowLowest: v })} etiket={t(lang, "trayShow")} />
+          <Secim
+            deger={s.trayMode} etiket={t(lang, "trayShow")}
+            onDegis={(v) => save({ ...s, trayMode: v === "each" ? "each" : "none" })}
+            secenekler={[{ value: "none", label: t(lang, "trayNone") }, { value: "each", label: t(lang, "trayEach") }]}
+          />
         </AyarSatiri>
         <AyarSatiri etiket={t(lang, "refreshEvery")}>
           <Secim
