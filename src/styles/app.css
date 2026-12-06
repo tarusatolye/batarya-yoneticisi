@@ -7,9 +7,12 @@
 
 :root {
   /* Uygulamaya özgü ölçüler (kabuk ölçeğinde karşılığı olmayanlar) */
-  --bm-popup-genislik: 340px;
-  --bm-popup-azami: 880px;      /* sabit üst sınır: 100vh KULLANILMAZ (pencereyi kırpar) */
-  --bm-pil-cubugu: 5px;
+  --bm-popup-genislik: calc(var(--sp-1) * 85);   /* 340 */
+  --bm-popup-azami: calc(var(--sp-1) * 220);  /* 880 */     /* sabit üst sınır: 100vh KULLANILMAZ (pencereyi kırpar) */
+  --bm-pil-cubugu: calc(var(--sp-1) * 1.25);  /* 5 */
+  /* Yazı ağırlıkları (kitte ağırlık token'ı yok; tek yerde tanımlı) */
+  --bm-fw-normal: 400;
+  --bm-fw-kalin: 600;
   /* Uygulama rengi (marka.json: batarya-yoneticisi.renk). Kit, ana pencere ve Ayarlar'da --accent'i buna bağlar. */
   --uygulama-renk: #16A34A;
 }
@@ -19,7 +22,6 @@ html, body, #root { margin: 0; height: auto; }
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   font-size: var(--fs-md);
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -50,16 +52,16 @@ button { font-family: inherit; }
 .dev-icon { color: var(--muted); display: flex; flex-shrink: 0; }
 .dev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .dev-name {
-  font-weight: 600; color: var(--text); font-size: var(--fs-md);
+  font-weight: var(--bm-fw-kalin); color: var(--text); font-size: var(--fs-md);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .dev-sub { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); }
 .dev-pct {
   display: flex; align-items: center; gap: var(--sp-1); font-variant-numeric: tabular-nums;
-  font-weight: 600; color: var(--text); min-width: 44px; justify-content: flex-end;
+  font-weight: var(--bm-fw-kalin); color: var(--text); min-width: calc(var(--sp-8) * 1.5); justify-content: flex-end;
 }
 .dev-charge { color: var(--success-text, var(--success)); }
-.dev-na { color: var(--muted); font-weight: 400; }
+.dev-na { color: var(--muted); font-weight: var(--bm-fw-normal); }
 .bar {
   height: var(--bm-pil-cubugu); border-radius: var(--r-pill); background: var(--input-bg);
   overflow: hidden; margin-top: var(--sp-1);
