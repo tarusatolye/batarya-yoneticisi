@@ -6,13 +6,6 @@
    tarus-atomik → app.css. */
 
 :root {
-  /* Uygulamaya özgü ölçüler (kabuk ölçeğinde karşılığı olmayanlar) */
-  --bm-popup-genislik: calc(var(--sp-1) * 85);   /* 340 */
-  --bm-popup-azami: calc(var(--sp-1) * 220);  /* 880 */     /* sabit üst sınır: 100vh KULLANILMAZ (pencereyi kırpar) */
-  --bm-pil-cubugu: calc(var(--sp-1) * 1.25);  /* 5 */
-  /* Yazı ağırlıkları (kitte ağırlık token'ı yok; tek yerde tanımlı) */
-  --bm-fw-normal: 400;
-  --bm-fw-kalin: 600;
   /* Uygulama rengi (marka.json: batarya-yoneticisi.renk). Kit, ana pencere ve Ayarlar'da --accent'i buna bağlar. */
   --uygulama-renk: #16A34A;
 }
@@ -37,11 +30,10 @@ button { font-family: inherit; }
   border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer;
 }
 .tarus-icon-button:hover { background: var(--ovl-3); color: var(--text); }
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---- Açılır pencere: kabuk (UygulamaKabugu kip=kompakt) + cihaz kartları ---- */
-.bm-kabuk-kok { width: var(--bm-popup-genislik); max-height: var(--bm-popup-azami); overflow-y: auto; }
+/* Popup genişliği 340; sabit üst sınır 880 (100vh KULLANILMAZ: pencereyi kırpar) */
+.bm-kabuk-kok { width: calc(var(--sp-1) * 85); max-height: calc(var(--sp-1) * 220); overflow-y: auto; }
 .pop-empty { padding: var(--sp-5) var(--sp-3); text-align: center; color: var(--muted); }
 .dev {
   display: flex; align-items: center; gap: var(--sp-3);
@@ -53,32 +45,23 @@ button { font-family: inherit; }
 .dev-icon { color: var(--muted); display: flex; flex-shrink: 0; }
 .dev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .dev-name {
-  font-weight: var(--bm-fw-kalin); color: var(--text); font-size: var(--fs-md);
+  font-weight: 600; color: var(--text); font-size: var(--fs-md);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .dev-sub { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); }
 .dev-pct {
   display: flex; align-items: center; gap: var(--sp-1); font-variant-numeric: tabular-nums;
-  font-weight: var(--bm-fw-kalin); color: var(--text); min-width: calc(var(--sp-8) * 1.5); justify-content: flex-end;
+  font-weight: 600; color: var(--text); min-width: calc(var(--sp-8) * 1.5); justify-content: flex-end;
 }
 .dev-charge { color: var(--success-text, var(--success)); }
-.dev-na { color: var(--muted); font-weight: var(--bm-fw-normal); }
-.bar {
-  height: var(--bm-pil-cubugu); border-radius: var(--r-pill); background: var(--input-bg);
-  overflow: hidden; margin-top: var(--sp-1);
-}
-.bar-fill {
-  width: var(--pil-dolu, 0%); height: 100%; border-radius: var(--r-pill);
-  background: var(--vurgu-ikincil, var(--success)); transition: width var(--t-fast);  /* popup (sistem stili): uygulama rengi yalnız ikincil */
-}
-.bar-low { background: var(--danger); }
+.dev-na { color: var(--muted); font-weight: 400; }
+/* Pil çubuğu: kit ilerleme izi (.tarus-ayar-ilerleme); dolgu rengi popup'ta ikincil renk, düşükte --danger */
+.bm-pil { margin-top: var(--sp-1); }
+.bm-pil > span { background: var(--vurgu-ikincil, var(--success)); }
+.bm-pil.is-dusuk > span { background: var(--danger); }
 
-/* ---- Güncelleme şeridi (açılır pencere) ---- */
-.pop-guncelleme {
-  align-self: stretch; padding: var(--sp-2) var(--sp-3); cursor: pointer; text-align: left;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-lt); font-size: var(--fs-xs);
-}
+/* Güncelleme şeridi (açılır pencere): kit düğmesi tam genişlikte */
+.pop-guncelleme { width: 100%; }
 
 /* ---- Ayarlar: eşik kaydırıcısı (kit satırının sağ denetimi) ---- */
 .bm-esik { display: inline-flex; align-items: center; gap: var(--sp-3); font-variant-numeric: tabular-nums; }

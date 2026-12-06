@@ -47,7 +47,7 @@ export const CihazSatiri: React.FC<{ d: Device; lang: LanguageId; low: number; n
           )}
         </div>
         {d.supported && pct !== null && (
-          <div className="bar"><div className={`bar-fill ${isLow ? "bar-low" : ""}`} style={{ "--pil-dolu": `${pct}%` } as React.CSSProperties} /></div>
+          <div className={`tarus-ayar-ilerleme bm-pil ${isLow ? "is-dusuk" : ""}`}><span style={{ width: `${pct}%` }} /></div>
         )}
       </div>
       <div className="dev-pct">

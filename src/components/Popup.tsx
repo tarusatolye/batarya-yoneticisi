@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { BatteryWarning, RefreshCw, Settings } from "lucide-react";
+import { BatteryWarning, Download, RefreshCw, Settings } from "lucide-react";
 import { onVurgu, openSettings, refreshDevices, resizePopup } from "../api/tauri";
 import { t, tv } from "../i18n";
 import type { Config } from "../types/app";
@@ -42,7 +42,7 @@ export const Popup: React.FC<{ config: Config; newVersion?: string | null }> = (
         kip="kompakt" uygulama={t(lang, "appTitle")} simge={logo} surum=""
         baslikSag={
           <>
-            <SimgeDugmesi simge={RefreshCw} etiket={t(lang, "refresh")} className={scanning ? "spin" : ""} onClick={() => void refreshDevices()} />
+            <SimgeDugmesi simge={RefreshCw} etiket={t(lang, "refresh")} className={scanning ? "animate-spin" : ""} onClick={() => void refreshDevices()} />
             <SimgeDugmesi simge={Settings} etiket={t(lang, "settings")} onClick={() => void openSettings("ayarlar")} />
           </>
         }
@@ -59,9 +59,9 @@ export const Popup: React.FC<{ config: Config; newVersion?: string | null }> = (
           <CihazSatiri key={d.id} d={d} lang={lang} low={config.settings.lowThreshold} nowSec={nowSec} vurgu={vurgu === d.id} />
         ))}
         {newVersion && (
-          <button type="button" className="pop-guncelleme" onClick={() => void openSettings("hakkinda")}>
+          <Dugme gorunum="birincil" simge={Download} className="pop-guncelleme" onClick={() => void openSettings("hakkinda")}>
             {tv(lang, "updateBanner", newVersion)}
-          </button>
+          </Dugme>
         )}
       </UygulamaKabugu>
     </div>
