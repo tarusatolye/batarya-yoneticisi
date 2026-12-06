@@ -6,8 +6,9 @@
 //! NOT: Bu modül gerçek bir alıcıyla bu geliştirme ortamında sınanamadı (alıcı yok); paket ayrıştırma
 //! birim testleriyle doğrulanmıştır.
 
-use crate::battery::Device;
-use hidapi::{HidApi, HidDevice};
+use crate::battery::{classify, Device};
+use hidapi::{BusType, HidApi, HidDevice};
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 const LOGITECH: u16 = 0x046D;
@@ -208,9 +209,35 @@ pub fn read_devices() -> Vec<Device> {
     rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap_or_default()
 }
 
+fn is_wireless_receiver(product: &str, manufacturer: &str) -> bool {
+    let p = product.to_lowercase();
+    let m = manufacturer.to_lowercase();
+    if p.contains("hub") || p.contains("lan") || p.contains("ethernet") || p.contains("audio") {
+        return false;
+    }
+    let keys = ["receiver", "dongle", "2.4g", "2.4 g", "lightspeed", "bolt", "unifying", "slipstream", "hyperspeed", "wireless"];
+    keys.iter().any(|k| p.contains(k) || m.contains(k))
+}
+
+fn receiver_display_name(product: &str, manufacturer: &str) -> String {
+    let p = product.trim();
+    let m = manufacturer.trim();
+    if p.is_empty() {
+        return if m.is_empty() { "2.4 GHz Receiver".into() } else { format!("{m} 2.4 GHz") };
+    }
+    if !m.is_empty() && !p.to_lowercase().contains(&m.to_lowercase()) {
+        format!("{m} {p}")
+    } else {
+        p.to_string()
+    }
+}
+
 fn tara(api: &HidApi) -> Vec<Device> {
     let mut out = Vec::new();
     let mut seen_paths = Vec::new();
+    let mut handled: HashSet<(u16, u16, String)> = HashSet::new();
+
+    // 1) Logitech HID++ 2.0 (pil yüzdesi sorgulanabilen alıcılar ve doğrudan cihazlar)
     for info in api.device_list() {
         // HID++ uzun raporun geçtiği satıcıya özel arayüz
         if info.vendor_id() != LOGITECH || info.usage_page() != 0xFF00 || info.usage() != 0x0002 {
@@ -223,14 +250,85 @@ fn tara(api: &HidApi) -> Vec<Device> {
         seen_paths.push(path.clone());
         let Ok(dev) = info.open_device(api) else { continue };
         let product = info.product_string().unwrap_or("Logitech").to_string();
+        let serial = info.serial_number().unwrap_or("").to_string();
         let is_receiver = product.to_lowercase().contains("receiver");
         let indices: Vec<u8> = if is_receiver { (1..=6).collect() } else { vec![0xFF] };
+        let mut found = false;
         for idx in indices {
             if let Some(d) = query_one(&dev, idx, &path, &product) {
                 out.push(d);
+                found = true;
             }
         }
+        if found {
+            handled.insert((info.vendor_id(), info.product_id(), if serial.is_empty() { product } else { serial }));
+        }
     }
+
+    // 2) Diğer USB 2.4 GHz / kablosuz alıcılar (birden çok HID arayüzünü tek cihazda birleştirir)
+    struct ReceiverMeta {
+        vid: u16,
+        pid: u16,
+        name: String,
+        has_mouse: bool,
+        has_keyboard: bool,
+    }
+    let mut receivers: HashMap<(u16, u16, String), ReceiverMeta> = HashMap::new();
+    for info in api.device_list() {
+        let vid = info.vendor_id();
+        if vid == 0x05AC || vid == 0x004C {
+            continue; // Apple dahili / BT
+        }
+        if matches!(info.bus_type(), BusType::Bluetooth) {
+            continue;
+        }
+        let product = info.product_string().unwrap_or("").to_string();
+        let manufacturer = info.manufacturer_string().unwrap_or("").to_string();
+        if !is_wireless_receiver(&product, &manufacturer) {
+            continue;
+        }
+        let serial = info.serial_number().unwrap_or("").to_string();
+        let key = (vid, info.product_id(), if serial.is_empty() { product.clone() } else { serial });
+        if handled.contains(&key) {
+            continue;
+        }
+        let entry = receivers.entry(key).or_insert_with(|| ReceiverMeta {
+            vid,
+            pid: info.product_id(),
+            name: receiver_display_name(&product, &manufacturer),
+            has_mouse: false,
+            has_keyboard: false,
+        });
+        if info.usage_page() == 0x0001 && info.usage() == 0x0002 {
+            entry.has_mouse = true;
+        } else if info.usage_page() == 0x0001 && info.usage() == 0x0006 {
+            entry.has_keyboard = true;
+        }
+    }
+
+    for (key, meta) in receivers {
+        let classified = classify("", &meta.name);
+        let kind = if classified != "other" {
+            classified
+        } else if meta.has_mouse && !meta.has_keyboard {
+            "mouse"
+        } else if meta.has_keyboard && !meta.has_mouse {
+            "keyboard"
+        } else {
+            "other"
+        };
+        let mut d = Device::new(
+            format!("usb:{:04x}:{:04x}:{}", meta.vid, meta.pid, key.2),
+            meta.name,
+            kind,
+            "dock",
+            "USB/HID",
+        );
+        d.supported = false;
+        d.detail = Some("2.4 GHz receiver (proprietary battery protocol)".into());
+        out.push(d);
+    }
+
     out
 }
 
@@ -282,5 +380,14 @@ mod tests {
         assert_eq!(parse_battery(FEAT_BATTERY_STATUS, &[30, 20, 0]), Some((30, false)));
         assert_eq!(parse_battery(FEAT_BATTERY_STATUS, &[255, 0, 0]), None);
         assert_eq!(parse_battery(FEAT_BATTERY_VOLTAGE, &[0x0F, 0xA0, 0]), None);
+    }
+
+    #[test]
+    fn detects_wireless_receiver_names() {
+        assert!(is_wireless_receiver("2.4G Wireless Receiver", "Compx"));
+        assert!(is_wireless_receiver("Lightspeed Dongle", "Logitech"));
+        assert!(!is_wireless_receiver("USB3.2 Hub", "Bridgesil"));
+        assert_eq!(receiver_display_name("2.4G Wireless Receiver", "Compx"), "Compx 2.4G Wireless Receiver");
+        assert_eq!(receiver_display_name("Logitech Bolt Receiver", "Logitech"), "Logitech Bolt Receiver");
     }
 }
