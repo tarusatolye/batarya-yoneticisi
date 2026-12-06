@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { getAppInfo, openExternal, updateSettings } from "../api/tauri";
+import { BatteryWarning, RefreshCw, Smartphone } from "lucide-react";
+import { getAppInfo, onNavigate, openExternal, refreshDevices, updateSettings } from "../api/tauri";
 import { t } from "../i18n";
 import { checkForUpdate, downloadAndInstall, restart, type UpdateState } from "../updater";
 import type { AppInfo, Config } from "../types/app";
 import {
-  Anahtar, AyarBolumu, AyarlarSayfasi, AyarSatiri, GenelBolumu, GuncellemeKarti, HakkindaBolumu, Secim, TemaBolumu
+  Anahtar, AyarBolumu, AyarlarSayfasi, AyarSatiri, BosDurum, Dugme, GenelBolumu, GuncellemeKarti, HakkindaSayfasi, Secim,
+  SimgeDugmesi, TemaBolumu, UygulamaKabugu, YanMenu, YAN_AYARLAR, YAN_HAKKINDA
 } from "./ayarlar";
+import { CihazSatiri, useCihazlar } from "./Cihazlar";
 
 // Ayarlar penceresi: ortak kit (masaüstü standardı §3A). Kayıt anında; Kaydet/Vazgeç yok.
 const REPO_URL = "https://github.com/tarusatolye/batarya-yoneticisi";
@@ -32,12 +35,22 @@ interface Props {
   reload: () => void;
 }
 
-export const SettingsView: React.FC<Props> = ({ config, reload }) => {
+const CIHAZLAR = "cihazlar";
+
+export const AnaPencere: React.FC<Props> = ({ config, reload }) => {
   const s = config.settings;
   const lang = s.language;
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [durum, setDurum] = useState<UpdateState>({ kind: "idle" });
+  const [sayfa, setSayfa] = useState<string>(CIHAZLAR);
+  const { devices, scanning, first, nowSec } = useCihazlar();
   useEffect(() => void getAppInfo().then(setInfo), []);
+  // Popup'taki dişli / tepsi menüsü / Dock: Rust ana pencereyi açıp sayfayı bildirir
+  useEffect(() => {
+    let un: (() => void) | undefined;
+    void onNavigate((p) => setSayfa(p === YAN_AYARLAR || p === YAN_HAKKINDA ? p : CIHAZLAR)).then((u) => (un = u));
+    return () => un?.();
+  }, []);
 
   const save = (next: typeof s) => void updateSettings(next).then(reload);
   const intervals = INTERVALS.includes(s.refreshSeconds) ? INTERVALS : [...INTERVALS, s.refreshSeconds].sort((a, b) => a - b);
@@ -93,9 +106,9 @@ export const SettingsView: React.FC<Props> = ({ config, reload }) => {
     </>
   );
 
-  return (
+  const ayarlar = (
     <AyarlarSayfasi
-      dil={lang} uygulama={t(lang, "appTitle")} simge={logo} surum={info?.version ?? ""}
+      dil={lang}
       tema={<TemaBolumu dil={lang} tema={LEGACY_THEMES[s.theme] ?? s.theme} onDegis={(th) => save({ ...s, theme: th })} />}
       genel={
         <GenelBolumu
@@ -105,20 +118,51 @@ export const SettingsView: React.FC<Props> = ({ config, reload }) => {
         />
       }
       ozel={[{ id: "pil", tur: "pil", ad: t(lang, "tabPil"), icerik: pil }]}
-      hakkinda={
-        <HakkindaBolumu
-          dil={lang} uygulama={t(lang, "appTitle")} simge={logo} surum={info?.version ?? ""}
-          aciklama={t(lang, "aboutDesc")} depoUrl={REPO_URL} sozlesmeUrl={SOZLESME_URL}
-          ucuncuTaraf={UCUNCU_TARAF} onBaglanti={(url) => void openExternal(url)}
-          guncelleme={
-            <GuncellemeKarti
-              dil={lang} durum={durum} otomatik={s.autoUpdateCheck}
-              onOtomatik={(v) => save({ ...s, autoUpdateCheck: v })}
-              onDenetle={() => void denetle()} onYenidenBaslat={() => void restart()}
-            />
-          }
+    />
+  );
+
+  const hakkinda = (
+    <HakkindaSayfasi
+      dil={lang} uygulama={t(lang, "appTitle")} simge={logo} surum={info?.version ?? ""}
+      aciklama={t(lang, "aboutDesc")} depoUrl={REPO_URL} sozlesmeUrl={SOZLESME_URL}
+      ucuncuTaraf={UCUNCU_TARAF} onBaglanti={(url) => void openExternal(url)}
+      guncelleme={
+        <GuncellemeKarti
+          dil={lang} durum={durum} otomatik={s.autoUpdateCheck}
+          onOtomatik={(v) => save({ ...s, autoUpdateCheck: v })}
+          onDenetle={() => void denetle()} onYenidenBaslat={() => void restart()}
         />
       }
     />
+  );
+
+  const cihazlar = (
+    <div className="tarus-ayar-alan">
+      <div className="tarus-ayar-icerik-kolon">
+        <h2 className="tarus-ayar-baslik">{t(lang, "tabDevices")}</h2>
+        {first && devices.length === 0 && <BosDurum simge={RefreshCw} baslik={t(lang, "scanningTitle")} aciklama={t(lang, "scanning")} />}
+        {!first && devices.length === 0 && (
+          <BosDurum
+            simge={BatteryWarning} baslik={t(lang, "noDevicesTitle")} aciklama={t(lang, "noDevices")}
+            eylem={<Dugme gorunum="birincil" onClick={() => void refreshDevices()}>{t(lang, "refresh")}</Dugme>}
+          />
+        )}
+        <div className="cihaz-liste">
+          {devices.map((d) => (
+            <CihazSatiri key={d.id} d={d} lang={lang} low={s.lowThreshold} nowSec={nowSec} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <UygulamaKabugu
+      uygulama={t(lang, "appTitle")} simge={logo}
+      baslikSag={<SimgeDugmesi simge={RefreshCw} etiket={t(lang, "refresh")} onClick={() => void refreshDevices()} disabled={scanning} />}
+      yan={<YanMenu dil={lang} aktif={sayfa} onSec={setSayfa} ogeler={[{ id: CIHAZLAR, ad: t(lang, "tabDevices"), simge: Smartphone }]} />}
+    >
+      {sayfa === YAN_AYARLAR ? ayarlar : sayfa === YAN_HAKKINDA ? hakkinda : cihazlar}
+    </UygulamaKabugu>
   );
 };

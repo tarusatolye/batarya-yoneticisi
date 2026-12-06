@@ -167,7 +167,7 @@ pub fn set_login_item(enabled: bool) {
         if let Ok(exe) = std::env::current_exe() {
             let _ = std::fs::create_dir_all(&dir);
             let body = format!(
-                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>Label</key><string>tr.tarus.batarya-yoneticisi</string>\n<key>ProgramArguments</key><array><string>{}</string></array>\n<key>RunAtLoad</key><true/>\n</dict></plist>\n",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>Label</key><string>tr.tarus.batarya-yoneticisi</string>\n<key>ProgramArguments</key><array><string>{}</string><string>--login</string></array>\n<key>RunAtLoad</key><true/>\n</dict></plist>\n",
                 exe.to_string_lossy()
             );
             let _ = std::fs::write(&plist, body);

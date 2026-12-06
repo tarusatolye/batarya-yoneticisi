@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getConfig, isTauriRuntime, onEvent, updateSettings } from "./api/tauri";
 import { checkForUpdate, gunGectiMi } from "./updater";
 import { Popup } from "./components/Popup";
-import { SettingsView } from "./components/SettingsView";
+import { AnaPencere } from "./components/AnaPencere";
 import type { Config, ThemeId } from "./types/app";
 
 const THEME_CLASSES = ["karanlik", "modern", "sage", "ocean", "forest", "sunset", "violet", "sand"];
@@ -23,7 +23,7 @@ function resolveTheme(theme: ThemeId | string): string {
 
 function windowLabel(): string {
   if (isTauriRuntime()) return getCurrentWindow().label;
-  return new URLSearchParams(window.location.search).get("view") === "settings" ? "settings" : "main";
+  return new URLSearchParams(window.location.search).get("view") === "main" ? "main" : "popup";
 }
 
 export const App: React.FC = () => {
@@ -57,14 +57,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.lang = config?.settings.language ?? "tr";
-    document.body.classList.toggle("is-popup", label === "main");
+    document.body.classList.toggle("is-popup", label === "popup");
   }, [config?.settings.language, label]);
 
   // Otomatik güncelleme denetimi: yalnız açılır pencerede (her zaman yüklü); açılışta ve günde bir.
   // Ağ isteği arka planda, arayüzü bekletmez; hata sessizce yutulur (elle denetim Ayarlar'dadır).
   const auto = config?.settings.autoUpdateCheck;
   useEffect(() => {
-    if (label !== "main" || !auto || !isTauriRuntime()) return;
+    if (label !== "popup" || !auto || !isTauriRuntime()) return;
     const run = () => {
       const cur = configRef.current;
       if (!cur || !cur.settings.autoUpdateCheck || !gunGectiMi(cur.settings.lastUpdateCheck)) return;
@@ -81,5 +81,5 @@ export const App: React.FC = () => {
   }, [label, auto]);
 
   if (!config) return null;
-  return label === "settings" ? <SettingsView config={config} reload={load} /> : <Popup config={config} newVersion={newVersion} />;
+  return label === "main" ? <AnaPencere config={config} reload={load} /> : <Popup config={config} newVersion={newVersion} />;
 };

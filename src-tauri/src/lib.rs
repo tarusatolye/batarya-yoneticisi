@@ -118,7 +118,7 @@ fn update_settings(app: AppHandle, st: State<AppState>, settings: Settings) -> S
 
 #[tauri::command]
 fn resize_popup(app: AppHandle, height: f64) {
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_webview_window("popup") {
         let h = height.clamp(120.0, 900.0);
         let _ = w.set_size(LogicalSize::new(POPUP_WIDTH, h));
         if w.is_visible().unwrap_or(false) {
@@ -128,8 +128,8 @@ fn resize_popup(app: AppHandle, height: f64) {
 }
 
 #[tauri::command]
-fn open_settings(app: AppHandle) {
-    show_settings(&app);
+fn open_settings(app: AppHandle, page: Option<String>) {
+    show_main(&app, Some(page.as_deref().unwrap_or("ayarlar")));
 }
 
 /// Hakkında'daki bağlantıları sistem tarayıcısında açar. Yalnız izin verilen https adresleri.
@@ -252,7 +252,7 @@ fn update_tray(app: &AppHandle) {
 // ------------------------------------------------------------------ pencere yönetimi
 
 fn position_popup(app: &AppHandle) {
-    let Some(win) = app.get_webview_window("main") else { return };
+    let Some(win) = app.get_webview_window("popup") else { return };
     let st = app.state::<AppState>();
     let rect = *st.tray_rect.lock().unwrap();
     let Ok(size) = win.outer_size() else { return };
@@ -286,7 +286,7 @@ fn position_popup(app: &AppHandle) {
 }
 
 fn show_popup(app: &AppHandle) {
-    let Some(win) = app.get_webview_window("main") else { return };
+    let Some(win) = app.get_webview_window("popup") else { return };
     position_popup(app);
     let _ = win.show();
     let _ = win.set_focus();
@@ -302,7 +302,7 @@ fn show_popup(app: &AppHandle) {
 }
 
 fn toggle_popup(app: &AppHandle) {
-    let Some(win) = app.get_webview_window("main") else { return };
+    let Some(win) = app.get_webview_window("popup") else { return };
     if win.is_visible().unwrap_or(false) {
         let _ = win.hide();
         return;
@@ -320,15 +320,30 @@ fn toggle_popup(app: &AppHandle) {
     }
 }
 
-fn show_settings(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
+/// Ana pencereyi açar/öne getirir (popup kapanır). `page`: açılacak sayfa ("cihazlar", "ayarlar", "hakkinda").
+/// macOS'ta ana pencere görünürken Dock simgesi vardır (Regular); kapanınca tepside kalır (Accessory).
+fn show_main(app: &AppHandle, page: Option<&str>) {
+    if let Some(w) = app.get_webview_window("popup") {
         let _ = w.hide();
     }
-    if let Some(w) = app.get_webview_window("settings") {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+    if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
     }
+    if let Some(p) = page {
+        let _ = app.emit("navigate", p.to_string());
+    }
+}
+
+fn hide_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.hide();
+    }
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 }
 
 fn menu_labels(lang: &str) -> (&'static str, &'static str, &'static str, &'static str) {
@@ -386,7 +401,7 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_popup(app);
+            show_main(app, None);
         }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -415,9 +430,9 @@ pub fn run() {
                 tray = tray.icon(icon.clone());
             }
             tray.on_menu_event(|app, event| match event.id.as_ref() {
-                "open" => show_popup(app),
+                "open" => show_main(app, Some("cihazlar")),
                 "refresh" => scan_async(app),
-                "settings" => show_settings(app),
+                "settings" => show_main(app, Some("ayarlar")),
                 "quit" => app.exit(0),
                 _ => {}
             })
@@ -425,7 +440,7 @@ pub fn run() {
                 if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
                     let app = tray.app_handle();
                     let scale = app
-                        .get_webview_window("main")
+                        .get_webview_window("popup")
                         .and_then(|w| w.scale_factor().ok())
                         .unwrap_or(1.0);
                     let p = rect.position.to_physical::<f64>(scale);
@@ -435,6 +450,11 @@ pub fn run() {
                 }
             })
             .build(app)?;
+
+            // Girişte başlatılınca (--login) yalnız tepside; elle açılınca ana pencere görünür
+            if !std::env::args().any(|a| a == "--login") {
+                show_main(&handle, Some("cihazlar"));
+            }
 
             // Bildirim izni (macOS'ta ilk seferde sorulur)
             let _ = handle.notification().request_permission();
@@ -457,13 +477,13 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            tauri::WindowEvent::Focused(false) if window.label() == "main" => {
+            tauri::WindowEvent::Focused(false) if window.label() == "popup" => {
                 let _ = window.hide();
                 *window.app_handle().state::<AppState>().last_hidden.lock().unwrap() = Some(Instant::now());
             }
-            tauri::WindowEvent::CloseRequested { api, .. } if window.label() == "settings" => {
+            tauri::WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
                 api.prevent_close();
-                let _ = window.hide();
+                hide_main(window.app_handle());
             }
             _ => {}
         })
@@ -481,5 +501,11 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building batarya-yoneticisi");
 
-    app.run(|_handle, _event| {});
+    app.run(|_handle, _event| {
+        // Dock simgesine tıklama (macOS): ana pencereyi aç
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = _event {
+            show_main(_handle, None);
+        }
+    });
 }

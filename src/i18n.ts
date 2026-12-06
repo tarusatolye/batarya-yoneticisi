@@ -23,6 +23,8 @@ const TR: Record<string, string> = {
   lowBadge: "Düşük",
 
   tabPil: "Pil",
+  tabDevices: "Cihazlar",
+  scanningTitle: "Taranıyor",
   tabGeneral: "Genel",
   tabAbout: "Hakkında",
   language: "Dil",
@@ -91,6 +93,8 @@ const EN: Record<string, string> = {
   lowBadge: "Low",
 
   tabPil: "Battery",
+  tabDevices: "Devices",
+  scanningTitle: "Scanning",
   tabGeneral: "General",
   tabAbout: "About",
   language: "Language",

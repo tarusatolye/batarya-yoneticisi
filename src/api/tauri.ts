@@ -44,7 +44,13 @@ export const updateSettings = (settings: Settings): Promise<Settings> => {
 
 export const openExternal = (url: string) => isTauriRuntime() ? invoke<void>("open_external", { url }) : Promise.resolve(void window.open(url, "_blank"));
 export const resizePopup = (height: number) => isTauriRuntime() ? invoke<void>("resize_popup", { height }) : Promise.resolve();
-export const openSettings = () => isTauriRuntime() ? invoke<void>("open_settings") : Promise.resolve();
+export const openSettings = (page?: string) => isTauriRuntime() ? invoke<void>("open_settings", { page }) : Promise.resolve();
+
+/** Rust'ın ana pencereyi açarken gönderdiği sayfa olayı ("cihazlar" | "ayarlar" | "hakkinda"). */
+export async function onNavigate(cb: (page: string) => void): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<string>("navigate", (e) => cb(e.payload));
+}
 
 export async function onEvent(name: string, cb: () => void): Promise<UnlistenFn> {
   if (!isTauriRuntime()) return () => {};

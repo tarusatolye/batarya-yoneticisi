@@ -88,7 +88,7 @@ pub fn set_login_item(enabled: bool) {
         }
         if enabled {
             if let Ok(exe) = std::env::current_exe() {
-                let cmd = format!("\"{}\"", exe.to_string_lossy());
+                let cmd = format!("\"{}\" --login", exe.to_string_lossy());
                 let w: Vec<u16> = wide(&cmd);
                 let bytes = std::slice::from_raw_parts(w.as_ptr() as *const u8, w.len() * 2);
                 let _ = RegSetValueExW(hkey, PCWSTR(name.as_ptr()), 0, REG_SZ, Some(bytes));

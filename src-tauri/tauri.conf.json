@@ -13,7 +13,7 @@
     "macOSPrivateApi": true,
     "windows": [
       {
-        "label": "main",
+        "label": "popup",
         "title": "Batarya Yöneticisi",
         "width": 340,
         "height": 200,
@@ -26,8 +26,8 @@
         "shadow": true
       },
       {
-        "label": "settings",
-        "title": "Batarya Yöneticisi — Ayarlar",
+        "label": "main",
+        "title": "Batarya Yöneticisi",
         "width": 780,
         "height": 600,
         "minWidth": 680,
