@@ -6,7 +6,7 @@ import { checkForUpdate, downloadAndInstall, restart, type UpdateState } from ".
 import type { AppInfo, Config } from "../types/app";
 import {
   Anahtar, AyarBolumu, AyarlarSayfasi, AyarSatiri, BosDurum, Dugme, GenelBolumu, GuncellemeKarti, HakkindaSayfasi, Secim,
-  SimgeDugmesi, TemaBolumu, UygulamaKabugu, YanMenu, YAN_AYARLAR, YAN_HAKKINDA
+  TemaBolumu, UygulamaKabugu, YanMenu, YAN_AYARLAR, YAN_HAKKINDA
 } from "./ayarlar";
 import { CihazSatiri, useCihazlar } from "./Cihazlar";
 
@@ -43,7 +43,7 @@ export const AnaPencere: React.FC<Props> = ({ config, reload }) => {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [durum, setDurum] = useState<UpdateState>({ kind: "idle" });
   const [sayfa, setSayfa] = useState<string>(CIHAZLAR);
-  const { devices, scanning, first, nowSec } = useCihazlar();
+  const { devices, first, nowSec } = useCihazlar();
   useEffect(() => void getAppInfo().then(setInfo), []);
   // Popup'taki dişli / tepsi menüsü / Dock: Rust ana pencereyi açıp sayfayı bildirir
   useEffect(() => {
@@ -159,7 +159,6 @@ export const AnaPencere: React.FC<Props> = ({ config, reload }) => {
   return (
     <UygulamaKabugu
       uygulama={t(lang, "appTitle")} simge={logo}
-      baslikSag={<SimgeDugmesi simge={RefreshCw} etiket={t(lang, "refresh")} onClick={() => void refreshDevices()} disabled={scanning} />}
       yan={<YanMenu dil={lang} aktif={sayfa} onSec={setSayfa} ogeler={[{ id: CIHAZLAR, ad: t(lang, "tabDevices"), simge: Smartphone }]} />}
     >
       {sayfa === YAN_AYARLAR ? ayarlar : sayfa === YAN_HAKKINDA ? hakkinda : cihazlar}
