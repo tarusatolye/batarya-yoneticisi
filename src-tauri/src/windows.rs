@@ -27,8 +27,11 @@ const SCRIPT: &str = r#"
 $ErrorActionPreference='SilentlyContinue'
 [Console]::OutputEncoding=[System.Text.Encoding]::UTF8
 $key='{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'
+$connKey='{83DA6326-97A6-4088-9453-A1923F573B29} 15'
 $bt=@()
-Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^(BTHENUM|BTHLE|BTH\\|HID\\)' } | ForEach-Object {
+Get-PnpDevice -PresentOnly | Where-Object { $_.Status -eq 'OK' -and $_.InstanceId -match '^(BTHENUM|BTHLE|BTH\\|HID\\)' } | ForEach-Object {
+  $c = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName $connKey
+  if ($c -and $c.Data -ne $null -and -not [bool]$c.Data) { return }
   $p = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName $key
   if ($p -and $p.Data -ne $null -and $p.Type -ne 'Empty') {
     $bt += [pscustomobject]@{ id=$_.InstanceId; name=$_.FriendlyName; cls=$_.Class; pct=[int]$p.Data }
