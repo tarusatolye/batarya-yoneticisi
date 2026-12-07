@@ -1,6 +1,6 @@
 [package]
 name = "batarya-yoneticisi"
-version = "0.1.1"
+version = "0.1.2"
 description = "Batarya Yöneticisi - macOS ve Windows için Bluetooth ve kablosuz çevre birimlerinin pil yüzdelerini gösteren tepsi uygulaması"
 authors = ["Tarus <yazilim@tarus.tr>"]
 license = "MIT"

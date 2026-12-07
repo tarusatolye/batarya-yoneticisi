@@ -1,7 +1,7 @@
 {
   "name": "batarya-yoneticisi",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Batarya Yöneticisi — macOS ve Windows için Bluetooth ve kablosuz çevre birimlerinin pil yüzdelerini gösteren tepsi uygulaması",
   "author": "Tarus <yazilim@tarus.tr>",
   "license": "MIT",

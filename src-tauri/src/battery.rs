@@ -71,20 +71,43 @@ pub fn part_from(s: &str) -> Option<String> {
     else { None }
 }
 
-/// Aynı ad + aynı yüzde + aynı parça olanları tekilleştirir (ilk kaynak kazanır);
-/// pil bilgisi olanlar önce, sonra desteklenmeyenler; kendi içinde ada göre.
+/// Bluetooth profil son eklerini ("Hands-Free HD", "Hands-Free AG Audio", "Stereo", "Avrcp Transport")
+/// temizleyerek aynı fiziksel cihazın PnP/profil kopyalarını tekilleştirmek için taban ad üretir.
+fn base_bt_name(name: &str) -> String {
+    let mut s = name.trim().to_lowercase();
+    for suffix in [
+        " hands-free hf audio",
+        " hands-free ag audio",
+        " hands-free audio",
+        " hands-free hd",
+        " hands-free",
+        " avrcp transport",
+        " stereo",
+    ] {
+        if let Some(stripped) = s.strip_suffix(suffix) {
+            s = stripped.trim().to_string();
+        }
+    }
+    s
+}
+
+/// Aynı ad (veya aynı Bluetooth taban adı) + aynı yüzde + aynı parça olanları tekilleştirir;
+/// pil bilgisi olanlar ve daha temiz ada sahip olanlar kazanır.
 pub fn merge(mut list: Vec<Device>) -> Vec<Device> {
     let mut out: Vec<Device> = Vec::new();
     for d in list.drain(..) {
+        let d_base = if d.connection == "bluetooth" { base_bt_name(&d.name) } else { d.name.trim().to_lowercase() };
         let dup = out.iter().position(|o| {
-            o.name.eq_ignore_ascii_case(&d.name) && o.part == d.part && (o.percent == d.percent || !o.supported || !d.supported)
+            let o_base = if o.connection == "bluetooth" { base_bt_name(&o.name) } else { o.name.trim().to_lowercase() };
+            o_base == d_base && o.part == d.part && (o.percent == d.percent || !o.supported || !d.supported)
         });
         match dup {
             Some(i) => {
-                // Desteklenmeyen kaydı, pil bilgisi olanla değiştir
+                let cleaner = if d.name.trim().len() < out[i].name.trim().len() { d.name.clone() } else { out[i].name.clone() };
                 if !out[i].supported && d.supported {
                     out[i] = d;
                 }
+                out[i].name = cleaner;
             }
             None => out.push(d),
         }
@@ -187,6 +210,24 @@ mod tests {
         let l = merge(vec![dev("A", None, false), dev("A", Some(40), true), dev("B", Some(10), true), dev("B", Some(10), true)]);
         assert_eq!(l.len(), 2);
         assert_eq!(l.iter().find(|d| d.name == "A").unwrap().percent, Some(40));
+    }
+
+    #[test]
+    fn merge_dedupes_hands_free() {
+        let l = merge(vec![
+            dev("Emre iPhone Hands-Free HD", Some(85), true),
+            dev("Emre iPhone", None, false),
+        ]);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].name, "Emre iPhone");
+        assert_eq!(l[0].percent, Some(85));
+
+        let l2 = merge(vec![
+            dev("Emre iPhone", Some(85), true),
+            dev("Emre iPhone Hands-Free AG Audio", Some(85), true),
+        ]);
+        assert_eq!(l2.len(), 1);
+        assert_eq!(l2[0].name, "Emre iPhone");
     }
 
     #[test]
