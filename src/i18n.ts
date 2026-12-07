@@ -1,7 +1,7 @@
 import type { LanguageId } from "./types/app";
 
 const TR: Record<string, string> = {
-  appTitle: "Batarya Yöneticisi",
+  appTitle: "tBatarya",
   scanning: "Cihazlar taranıyor…",
   noDevices: "Pil bilgisi veren bağlı cihaz bulunamadı.",
   noDevicesTitle: "Cihaz Yok",
@@ -73,7 +73,7 @@ const TR: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
-  appTitle: "Batarya Yöneticisi",
+  appTitle: "tBatarya",
   scanning: "Scanning devices…",
   noDevices: "No connected device reporting battery found.",
   noDevicesTitle: "No Devices",

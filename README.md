@@ -1,16 +1,16 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/afis-koyu.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/afis-acik.svg">
-  <img alt="tarus Batarya Yöneticisi — macOS ve Windows" src="docs/readme/afis-koyu.svg" width="100%">
+  <img alt="tarus tBatarya — macOS ve Windows" src="docs/readme/afis-koyu.svg" width="100%">
 </picture>
 
 <p align="center">
-  <a href="LICENSE"><img alt="Lisans: MIT" src="https://img.shields.io/github/license/tarusatolye/batarya-yoneticisi?style=flat-square&color=c8b89a&labelColor=0c0b0a&label=lisans"></a>
+  <a href="LICENSE"><img alt="Lisans: MIT" src="https://img.shields.io/github/license/tarusatolye/tBatarya?style=flat-square&color=c8b89a&labelColor=0c0b0a&label=lisans"></a>
   <img alt="Platform: macOS ve Windows" src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows-c8b89a?style=flat-square&labelColor=0c0b0a">
-  <a href="https://github.com/tarusatolye/batarya-yoneticisi/releases/latest"><img alt="Son sürüm" src="https://img.shields.io/github/v/release/tarusatolye/batarya-yoneticisi?style=flat-square&color=c8b89a&labelColor=0c0b0a&label=s%C3%BCr%C3%BCm"></a>
+  <a href="https://github.com/tarusatolye/tBatarya/releases/latest"><img alt="Son sürüm" src="https://img.shields.io/github/v/release/tarusatolye/tBatarya?style=flat-square&color=c8b89a&labelColor=0c0b0a&label=s%C3%BCr%C3%BCm"></a>
 </p>
 
-**Batarya Yöneticisi**, bilgisayara bağlı Bluetooth cihazların (klavye, fare, kulaklık, trackpad, gamepad…) ve dock/USB alıcıyla bağlı kablosuz çevre birimlerinin (Logitech Unifying/Bolt vb.) pil yüzdelerini menü çubuğundan ya da sistem tepsisinden gösteren, macOS ve Windows için tek kod tabanlı (Tauri 2 · Rust + React/TypeScript) hafif bir uygulamadır.
+**tBatarya**, bilgisayara bağlı Bluetooth cihazların (klavye, fare, kulaklık, trackpad, gamepad…) ve dock/USB alıcıyla bağlı kablosuz çevre birimlerinin (Logitech Unifying/Bolt vb.) pil yüzdelerini menü çubuğundan ya da sistem tepsisinden gösteren, macOS ve Windows için tek kod tabanlı (Tauri 2 · Rust + React/TypeScript) hafif bir uygulamadır.
 
 <table>
   <tr>
@@ -36,20 +36,20 @@
 
 ### ◢ Kurulum
 
-[**Son sürümü indir →**](https://github.com/tarusatolye/batarya-yoneticisi/releases/latest)
+[**Son sürümü indir →**](https://github.com/tarusatolye/tBatarya/releases/latest)
 
 - **macOS:** indirdiğiniz paketi açıp uygulamayı *Uygulamalar* klasörüne sürükleyin. İmzasız bir sürümde Gatekeeper uyarı verirse uygulamaya sağ tıklayıp «Aç»ı seçin.
 - **Windows:** kurulum dosyasını çalıştırın. İmzasız bir sürümde SmartScreen uyarı verirse «Ek bilgi → Yine de çalıştır»ı seçin.
 
-Uygulama içi «Güncellemeleri Denetle» yoktur; güncellemek için yeni sürümü indirip kurun. Sürümler `A.B.C` biçimindedir ve [Releases](https://github.com/tarusatolye/batarya-yoneticisi/releases) sayfasında yayımlanır.
+Uygulama içi «Güncellemeleri Denetle» yoktur; güncellemek için yeni sürümü indirip kurun. Sürümler `A.B.C` biçimindedir ve [Releases](https://github.com/tarusatolye/tBatarya/releases) sayfasında yayımlanır.
 
 ### ◢ Komut satırı
 
 ```bash
-"Batarya Yöneticisi.app/Contents/MacOS/batarya-yoneticisi" --help
-"Batarya Yöneticisi.app/Contents/MacOS/batarya-yoneticisi" --probe
-"Batarya Yöneticisi.app/Contents/MacOS/batarya-yoneticisi" --probe --json
-"Batarya Yöneticisi.app/Contents/MacOS/batarya-yoneticisi" --self-test
+"tBatarya.app/Contents/MacOS/batarya-yoneticisi" --help
+"tBatarya.app/Contents/MacOS/batarya-yoneticisi" --probe
+"tBatarya.app/Contents/MacOS/batarya-yoneticisi" --probe --json
+"tBatarya.app/Contents/MacOS/batarya-yoneticisi" --self-test
 ```
 
 | Seçenek | Açıklama |
@@ -87,7 +87,7 @@ npm run tauri build                       # Windows: .msi / .exe
 <details>
 <summary><b>English</b></summary>
 
-**Batarya Yöneticisi** (Battery Manager) is a lightweight, single-codebase (Tauri 2 · Rust + React/TypeScript) app for macOS and Windows. It shows the battery levels of connected Bluetooth devices (keyboards, mice, headphones, trackpads, gamepads…) and of wireless peripherals on a dock or USB receiver (Logitech Unifying/Bolt etc.) in the menu bar or system tray, with low-battery notifications. It is read-only and never makes up a value. Get it from [Releases](https://github.com/tarusatolye/batarya-yoneticisi/releases/latest). MIT licensed.
+**tBatarya** (Battery Manager) is a lightweight, single-codebase (Tauri 2 · Rust + React/TypeScript) app for macOS and Windows. It shows the battery levels of connected Bluetooth devices (keyboards, mice, headphones, trackpads, gamepads…) and of wireless peripherals on a dock or USB receiver (Logitech Unifying/Bolt etc.) in the menu bar or system tray, with low-battery notifications. It is read-only and never makes up a value. Get it from [Releases](https://github.com/tarusatolye/tBatarya/releases/latest). MIT licensed.
 
 </details>
 

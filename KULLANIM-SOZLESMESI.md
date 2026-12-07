@@ -1,11 +1,11 @@
-# Batarya Yöneticisi Kullanım Sözleşmesi ve Sorumluluk Reddi
+# tBatarya Kullanım Sözleşmesi ve Sorumluluk Reddi
 
 Sürüm: 0.1.0 · Son güncelleme: 04.12.2026 · Yayımlayan: tarusatolye (Tarus) · İletişim: yazilim@tarus.tr
 
 > Bu metin bir taslaktır ve hukuki tavsiye değildir. Yayımlamadan önce bir avukata incelettirmeniz önerilir.
 
 ## 1. Kabul
-Batarya Yöneticisi uygulamasını (bundan sonra "Uygulama") indirerek, kurarak veya kullanarak bu sözleşmeyi kabul etmiş olursunuz. Kabul etmiyorsanız Uygulamayı kullanmayın ve kaldırın.
+tBatarya uygulamasını (bundan sonra "Uygulama") indirerek, kurarak veya kullanarak bu sözleşmeyi kabul etmiş olursunuz. Kabul etmiyorsanız Uygulamayı kullanmayın ve kaldırın.
 
 ## 2. Lisans ve Kullanım Hakkı
 - Uygulama, depodaki `LICENSE` dosyasında belirtilen lisans koşullarıyla sunulur. Bu sözleşme ile `LICENSE` arasında çelişki olursa `LICENSE` geçerlidir.
@@ -13,7 +13,7 @@ Batarya Yöneticisi uygulamasını (bundan sonra "Uygulama") indirerek, kurarak 
 - "Tarus" adı, logosu ve imzası tarusatolye'ye aittir; izinsiz başkasına ait gibi kullanılamaz.
 
 ## 3. Uygulamaya Özgü Uyarılar
-- Batarya Yöneticisi; Bluetooth ve dock/USB alıcılı cihazların pil bilgisini yalnızca **okur**: macOS’ta IOKit güç kaynakları ve system_profiler, Windows’ta Bluetooth pil özelliği (PnP) ve Win32_Battery, Logitech alıcılarında HID++ pil sorgusu. Cihazlara veya sistem ayarlarına yazmaz.
+- tBatarya; Bluetooth ve dock/USB alıcılı cihazların pil bilgisini yalnızca **okur**: macOS’ta IOKit güç kaynakları ve system_profiler, Windows’ta Bluetooth pil özelliği (PnP) ve Win32_Battery, Logitech alıcılarında HID++ pil sorgusu. Cihazlara veya sistem ayarlarına yazmaz.
 - Gösterilen pil yüzdeleri cihazın bildirdiği değerdir; yaklaşık olabilir, gecikebilir veya bazı cihazlarda hiç bulunmayabilir. Bilgi vermeyen cihazlar «Desteklenmiyor» görünür.
 - Düşük pil bildirimleri bir güvence değildir; kritik cihazların (ör. tıbbi, güvenlik) pil durumunu ayrıca izlemek sizin sorumluluğunuzdadır.
 - Logitech HID++ sorgusu kablosuz alıcıya okuma niteliğinde istekler gönderir; nadir donanım/sürücü uyumsuzluklarında alıcı geçici yanıt vermeyebilir.

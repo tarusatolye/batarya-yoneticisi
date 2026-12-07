@@ -11,7 +11,7 @@ import {
 import { CihazSatiri, useCihazlar } from "./Cihazlar";
 
 // Ayarlar penceresi: ortak kit (masaüstü standardı §3A). Kayıt anında; Kaydet/Vazgeç yok.
-const REPO_URL = "https://github.com/tarusatolye/batarya-yoneticisi";
+const REPO_URL = "https://github.com/tarusatolye/tBatarya";
 const SOZLESME_URL = `${REPO_URL}/blob/main/KULLANIM-SOZLESMESI.md`;
 // Üçüncü taraf yazılımlar (lisanslar paket meta verisinden).
 const UCUNCU_TARAF = [
