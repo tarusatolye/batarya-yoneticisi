@@ -1,7 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/afis-koyu.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/afis-acik.svg">
-  <img alt="tarus tBatarya — macOS ve Windows" src="docs/readme/afis-koyu.svg" width="100%">
+  <img alt="tBatarya — macOS ve Windows" src="docs/readme/afis-koyu.svg" width="100%">
 </picture>
 
 <p align="center">
@@ -87,7 +87,7 @@ npm run tauri build                       # Windows: .msi / .exe
 <details>
 <summary><b>English</b></summary>
 
-**tBatarya** (Battery Manager) is a lightweight, single-codebase (Tauri 2 · Rust + React/TypeScript) app for macOS and Windows. It shows the battery levels of connected Bluetooth devices (keyboards, mice, headphones, trackpads, gamepads…) and of wireless peripherals on a dock or USB receiver (Logitech Unifying/Bolt etc.) in the menu bar or system tray, with low-battery notifications. It is read-only and never makes up a value. Get it from [Releases](https://github.com/tarusatolye/tBatarya/releases/latest). MIT licensed.
+**tBatarya** is a lightweight, single-codebase (Tauri 2 · Rust + React/TypeScript) app for macOS and Windows. It shows the battery levels of connected Bluetooth devices (keyboards, mice, headphones, trackpads, gamepads…) and of wireless peripherals on a dock or USB receiver (Logitech Unifying/Bolt etc.) in the menu bar or system tray, with low-battery notifications. It is read-only and never makes up a value. Get it from [Releases](https://github.com/tarusatolye/tBatarya/releases/latest). MIT licensed.
 
 </details>
 
