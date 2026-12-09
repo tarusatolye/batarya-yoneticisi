@@ -78,12 +78,20 @@ pub fn parse_battery(feature: u16, params: &[u8]) -> Option<(u8, bool)> {
             // getStatus: [0]=yüzde, [1]=seviye bayrakları, [2]=şarj durumu (1,2 = şarj oluyor)
             let pct = *params.first()?;
             let st = *params.get(2)?;
+            // Yüzde 0 ve seviye bayrağı da boşsa bu gerçek bir ölçüm değil, boş/eksik yanıttır
+            // (uykudaki cihaz): yanlış «Düşük pil» uyarısı vermesin.
+            if pct == 0 && params.get(1).copied().unwrap_or(0) == 0 {
+                return None;
+            }
             (pct <= 100).then_some((pct, st == 1 || st == 2))
         }
         FEAT_BATTERY_STATUS => {
             // getBatteryLevelStatus: [0]=yüzde, [1]=sonraki seviye, [2]=durum (1 şarj, 2 neredeyse dolu)
             let pct = *params.first()?;
             let st = *params.get(2)?;
+            if pct == 0 && params.get(1).copied().unwrap_or(0) == 0 && st == 0 {
+                return None; // boş yanıt, gerçek ölçüm değil
+            }
             (pct <= 100).then_some((pct, st == 1 || st == 2))
         }
         _ => None,
@@ -416,6 +424,9 @@ mod tests {
         assert_eq!(parse_battery(FEAT_UNIFIED_BATTERY, &[64, 8, 0, 0]), Some((64, false)));
         assert_eq!(parse_battery(FEAT_BATTERY_STATUS, &[30, 20, 0]), Some((30, false)));
         assert_eq!(parse_battery(FEAT_BATTERY_STATUS, &[255, 0, 0]), None);
+        assert_eq!(parse_battery(FEAT_UNIFIED_BATTERY, &[0, 0, 0, 0]), None);
+        assert_eq!(parse_battery(FEAT_BATTERY_STATUS, &[0, 0, 0]), None);
+        assert_eq!(parse_battery(FEAT_UNIFIED_BATTERY, &[0, 1, 0, 0]), Some((0, false)));
         assert_eq!(parse_battery(FEAT_BATTERY_VOLTAGE, &[0x0F, 0xA0, 0]), None);
     }
 

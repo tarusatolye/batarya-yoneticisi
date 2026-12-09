@@ -520,6 +520,12 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
+            // Windows: kenarlıksız saydam popup'ta sistem gölgesi içeriğin çevresine beyaz çerçeve çiziyor.
+            #[cfg(target_os = "windows")]
+            if let Some(w) = app.get_webview_window("popup") {
+                let _ = w.set_shadow(false);
+            }
+
             let handle = app.handle().clone();
             let menu = build_menu(&handle, &lang)?;
             let mut tray = TrayIconBuilder::with_id("main")
