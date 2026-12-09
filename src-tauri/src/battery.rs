@@ -176,7 +176,17 @@ pub fn parse_windows_json(json: &str) -> Vec<Device> {
 
 /// Tüm kaynaklardan okur (yalnız okuma).
 pub fn scan(show_internal: bool) -> Vec<Device> {
+    #[cfg(target_os = "windows")]
+    let mut all = {
+        let pnp = std::thread::spawn(crate::plat::read_devices);
+        let hid = crate::hidpp::read_devices();
+        let mut all = pnp.join().unwrap_or_default();
+        all.extend(hid);
+        all
+    };
+    #[cfg(not(target_os = "windows"))]
     let mut all = crate::plat::read_devices();
+    #[cfg(not(target_os = "windows"))]
     all.extend(crate::hidpp::read_devices());
     if !show_internal {
         all.retain(|d| d.connection != "internal");

@@ -9,11 +9,23 @@
 use crate::battery::{classify, Device};
 use hidapi::{BusType, HidApi, HidDevice};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const LOGITECH: u16 = 0x046D;
-const SW_ID: u8 = 0x0A;
-const TIMEOUT_MS: u64 = 300;
+/// Her istek ayrı kimlik taşır: geç gelen ya da başka süreçten gelen yanıt bizimkiyle karışmasın.
+static SW_ID: AtomicU8 = AtomicU8::new(0x0A);
+
+fn sw_id() -> u8 {
+    SW_ID.load(Ordering::Relaxed)
+}
+
+fn next_sw_id() {
+    let n = (sw_id() as u32 + std::process::id() % 7) % 15 + 1;
+    SW_ID.store(n as u8, Ordering::Relaxed);
+}
+const TIMEOUT_MS: u64 = 600;
 
 const FEAT_DEVICE_NAME: u16 = 0x0005;
 const FEAT_BATTERY_STATUS: u16 = 0x1000;
@@ -26,7 +38,7 @@ pub fn build_request(idx: u8, feature_idx: u8, func: u8, params: &[u8]) -> [u8; 
     b[0] = 0x11;
     b[1] = idx;
     b[2] = feature_idx;
-    b[3] = (func << 4) | SW_ID;
+    b[3] = (func << 4) | sw_id();
     for (i, p) in params.iter().take(16).enumerate() {
         b[4 + i] = *p;
     }
@@ -44,7 +56,7 @@ pub fn parse_reply(r: &[u8], idx: u8, feature_idx: u8, func: u8) -> Reply {
     if r.len() < 5 || (r[0] != 0x11 && r[0] != 0x10 && r[0] != 0x12) || r[1] != idx {
         return Reply::NotMine;
     }
-    let tag = (func << 4) | SW_ID;
+    let tag = (func << 4) | sw_id();
     // HID++ 2.0 hata: [rapor, idx, 0xFF, özellik, işlev/swid, kod]
     if r[2] == 0xFF && r[3] == feature_idx && r[4] == tag {
         return Reply::Error;
@@ -79,6 +91,14 @@ pub fn parse_battery(feature: u16, params: &[u8]) -> Option<(u8, bool)> {
 }
 
 fn request(dev: &HidDevice, idx: u8, feature_idx: u8, func: u8, params: &[u8]) -> Option<Vec<u8>> {
+    // Önceki isteklerden kalan raporları boşalt.
+    let mut eski = [0u8; 64];
+    for _ in 0..32 {
+        if !matches!(dev.read_timeout(&mut eski, 0), Ok(n) if n > 0) {
+            break;
+        }
+    }
+    next_sw_id();
     dev.write(&build_request(idx, feature_idx, func, params)).ok()?;
     let deadline = Instant::now() + Duration::from_millis(TIMEOUT_MS);
     let mut buf = [0u8; 64];
@@ -128,11 +148,28 @@ fn device_kind(dev: &HidDevice, idx: u8) -> &'static str {
     }
 }
 
+/// Ad ve tür; okunamazsa bu yuvada daha önce okunan değer kullanılır.
+fn identity(dev: &HidDevice, idx: u8, hid_path: &str, fallback: &str) -> (String, &'static str) {
+    static BILINEN: Mutex<Option<HashMap<(String, u8), (String, &'static str)>>> = Mutex::new(None);
+    let okunan = (0..3).find_map(|_| device_name(dev, idx));
+    let tur = device_kind(dev, idx);
+    let mut kilit = BILINEN.lock().unwrap_or_else(|e| e.into_inner());
+    let bilinen = kilit.get_or_insert_with(HashMap::new);
+    let anahtar = (hid_path.to_string(), idx);
+    match okunan {
+        Some(ad) => {
+            bilinen.insert(anahtar, (ad.clone(), tur));
+            (ad, tur)
+        }
+        None => bilinen.get(&anahtar).cloned().unwrap_or_else(|| (fallback.to_string(), tur)),
+    }
+}
+
 fn query_one(dev: &HidDevice, idx: u8, hid_path: &str, fallback: &str) -> Option<Device> {
     // Önce bu indekste cihaz var mı (kök ping: GetFeature(0x0000) yanıtı)
-    request(dev, idx, 0x00, 0, &[0x00, 0x00])?;
-    let name = device_name(dev, idx).unwrap_or_else(|| fallback.to_string());
-    let kind = device_kind(dev, idx);
+    // Uykudaki klavye/fare ilk yoklamayı kaçırabilir: birkaç kez dene.
+    (0..3).find_map(|_| request(dev, idx, 0x00, 0, &[0x00, 0x00]))?;
+    let (name, kind) = identity(dev, idx, hid_path, fallback);
     let mut d = Device::new(format!("hidpp:{hid_path}:{idx}"), name, kind, "dock", "HID++");
     for feat in [FEAT_UNIFIED_BATTERY, FEAT_BATTERY_STATUS] {
         if let Some(fi) = feature_index(dev, idx, feat) {
@@ -206,7 +243,7 @@ pub fn read_devices() -> Vec<Device> {
             return vec![];
         }
     }
-    rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap_or_default()
+    rx.recv_timeout(std::time::Duration::from_secs(40)).unwrap_or_default()
 }
 
 fn is_wireless_receiver(product: &str, manufacturer: &str) -> bool {
@@ -355,18 +392,18 @@ mod tests {
     #[test]
     fn request_layout() {
         let b = build_request(2, 0, 0, &[0x10, 0x04]);
-        assert_eq!(&b[..6], &[0x11, 2, 0, SW_ID, 0x10, 0x04]);
+        assert_eq!(&b[..6], &[0x11, 2, 0, sw_id(), 0x10, 0x04]);
         assert_eq!(b.len(), 20);
     }
 
     #[test]
     fn reply_matching() {
         let mut r = [0u8; 20];
-        r[0] = 0x11; r[1] = 2; r[2] = 5; r[3] = (1 << 4) | SW_ID; r[4] = 77; r[6] = 1;
+        r[0] = 0x11; r[1] = 2; r[2] = 5; r[3] = (1 << 4) | sw_id(); r[4] = 77; r[6] = 1;
         match parse_reply(&r, 2, 5, 1) { Reply::Ok(p) => assert_eq!(p[0], 77), _ => panic!() }
         assert!(matches!(parse_reply(&r, 3, 5, 1), Reply::NotMine));
         let mut e = [0u8; 20];
-        e[0] = 0x11; e[1] = 2; e[2] = 0xFF; e[3] = 5; e[4] = (1 << 4) | SW_ID; e[5] = 2;
+        e[0] = 0x11; e[1] = 2; e[2] = 0xFF; e[3] = 5; e[4] = (1 << 4) | sw_id(); e[5] = 2;
         assert!(matches!(parse_reply(&e, 2, 5, 1), Reply::Error));
         let mut e1 = [0u8; 7];
         e1[0] = 0x10; e1[1] = 2; e1[2] = 0x8F;

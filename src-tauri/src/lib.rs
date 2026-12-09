@@ -235,7 +235,7 @@ fn update_tray_main(app: &AppHandle) {
         (m.devices.clone(), m.config.settings.tray_mode.clone(), m.config.settings.language.clone())
     };
     if let Some(tray) = app.tray_by_id("main") {
-        let _ = tray.set_tooltip(Some(if lang == "en" { "Battery Manager" } else { "Batarya Yöneticisi" }));
+        let _ = tray.set_tooltip(Some("tBatarya"));
     }
     // İstenen simgeler: (tepsi kimliği, tür, yüzde, ipucu)
     let mut want: Vec<(String, Option<(String, u8)>, String, usize)> = Vec::new(); // kimlik, (tür,yüzde), ipucu, özet sayısı
@@ -525,7 +525,7 @@ pub fn run() {
             let mut tray = TrayIconBuilder::with_id("main")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
-                .tooltip("Batarya Yöneticisi");
+                .tooltip("tBatarya");
             if let Ok(img) = tauri::image::Image::from_bytes(tray_icon_bytes()) {
                 #[cfg(target_os = "macos")]
                 {

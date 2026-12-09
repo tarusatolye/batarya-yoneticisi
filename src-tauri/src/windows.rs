@@ -29,13 +29,14 @@ $ErrorActionPreference='SilentlyContinue'
 $key='{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'
 $connKey='{83DA6326-97A6-4088-9453-A1923F573B29} 15'
 $bt=@()
-Get-PnpDevice -PresentOnly | Where-Object { $_.Status -eq 'OK' -and $_.InstanceId -match '^(BTHENUM|BTHLE|BTH\\|HID\\)' } | ForEach-Object {
+$dev=@{}
+Get-PnpDevice -PresentOnly | Where-Object { $_.Status -eq 'OK' -and $_.InstanceId -match '^(BTHENUM|BTHLE|BTH\\|HID\\)' } | ForEach-Object { $dev[$_.InstanceId]=$_ }
+# Aygıt başına ayrı çağrı ~30 sn sürüyor; hepsini tek boru hattında sor.
+$dev.Values | Get-PnpDeviceProperty -KeyName $key | Where-Object { $_.Type -ne 'Empty' -and $_.Data -ne $null } | ForEach-Object {
   $c = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName $connKey
   if ($c -and $c.Data -ne $null -and -not [bool]$c.Data) { return }
-  $p = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName $key
-  if ($p -and $p.Data -ne $null -and $p.Type -ne 'Empty') {
-    $bt += [pscustomobject]@{ id=$_.InstanceId; name=$_.FriendlyName; cls=$_.Class; pct=[int]$p.Data }
-  }
+  $x = $dev[$_.InstanceId]
+  $bt += [pscustomobject]@{ id=$x.InstanceId; name=$x.FriendlyName; cls=$x.Class; pct=[int]$_.Data }
 }
 $b = Get-CimInstance Win32_Battery | Select-Object -First 1
 $batt = $null
