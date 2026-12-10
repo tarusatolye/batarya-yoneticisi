@@ -1,6 +1,6 @@
 [package]
 name = "batarya-yoneticisi"
-version = "0.1.6"
+version = "0.1.7"
 description = "tBatarya — macOS ve Windows için cihaz ve çevre birimi pil takipçisi"
 authors = ["tarusatolye <yazilim@tarus.tr>"]
 license = "MIT"
